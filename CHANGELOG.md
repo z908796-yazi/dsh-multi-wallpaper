@@ -58,5 +58,6 @@
 - 自定义图源：`~/.dsh/bing-wallpaper-sources.json`；
 - `删除` / `恢复` 管理不想看的源。
 
-[1.1.0]: https://github.com/<you>/dsh-wallpapers/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/<you>/dsh-wallpapers/releases/tag/v1.0.0
+[1.1.1]: https://github.com/z908796-yazi/dsh-wallpapers/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/z908796-yazi/dsh-wallpapers/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/z908796-yazi/dsh-wallpapers/releases/tag/v1.0.0
