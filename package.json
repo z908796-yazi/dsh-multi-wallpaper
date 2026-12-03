@@ -13,6 +13,10 @@
     "safebooru"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/z908796-yazi/dsh-multi-wallpaper.git"
+  },
   "type": "module",
   "exports": {
     ".": "./index.js",

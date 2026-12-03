@@ -65,8 +65,8 @@
 ### 本地开发（直接挂目录）
 
 ```bash
-git clone https://github.com/z908796-yazi/dsh-wallpapers.git
-cd dsh-wallpapers
+git clone https://github.com/z908796-yazi/dsh-multi-wallpaper.git
+cd dsh-multi-wallpaper
 # 在 DSH 的 profile 目录里把它链进去（路径按你的实际位置改）
 npm link            # 或者在 profile 的 package.json 里加 "dsh-multi-wallpaper": "link:E:/path/to/bing-wallpaper"
 ```
@@ -308,13 +308,13 @@ node scripts/smoke-test.mjs
 3. **版本号**。每次重新发布都要比上一次大。
 
 ```bash
-cd dsh-wallpapers
+cd dsh-multi-wallpaper
 
 # 1. 推 GitHub
 git init
 git add .
 git commit -m "feat: dsh-multi-wallpaper 首发"
-git remote add origin https://github.com/z908796-yazi/dsh-wallpapers.git
+git remote add origin https://github.com/z908796-yazi/dsh-multi-wallpaper.git
 git push -u origin main
 
 # 2. 发 npm（首次需 npm login）
