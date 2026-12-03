@@ -1,6 +1,6 @@
 {
   "name": "dsh-wallpapers",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "给 DeepSeek Harness 换壁纸：Bing 每日图、pixiv、Safebooru、国家地理多源切换，界面半透明可调，切图带渐变、可预缓存",
   "keywords": [
     "dsh",

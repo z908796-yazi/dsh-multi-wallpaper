@@ -140,6 +140,8 @@ ok(reset.dark === 0.52 && reset.veil === 0.14, 'reset 回到默认值')
 
 const cssAll = styleEls.map((s) => String(s.textContent || '')).join('\n')
 ok(cssAll.includes('.bw-layer') && cssAll.includes('--bw-fade-ms:600ms'), '样式里带双层背景 + 渐变时长变量')
+ok(cssAll.includes('@property --bw-s-base') && cssAll.includes('html.bw-ui-anim body'), '样式里带界面变淡的亮度渐变（@property + bw-ui-anim）')
+ok(cssAll.includes('--bw-ui-fade-ms:600ms'), '开关切换渐变时长 600ms')
 const anim = globalThis.window.bwAnim({ fadeMs: 0, preload: 5 })
 ok(anim && anim.fadeMs === 0 && anim.preload === 5, 'bwAnim() 能改动画/预缓存参数')
 const animReset = globalThis.window.bwAnim({ reset: 1 })

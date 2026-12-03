@@ -17,6 +17,16 @@ window.__ModuleLoader__.load({
       '#bing-wallpaper-bg .bw-edge.bw-on{opacity:1;}',
       // 遮罩浓度改成变量：默认态只压一点点（壁纸仍是照片的样子），「界面变淡」时几乎不压
       '#bing-wallpaper-scrim{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:rgba(0,0,0,var(--bw-veil,0.14));}',
+      // 「界面变淡」开关切换时，整屏亮度跟着渐变，而不是啪一下换掉：
+      // 这几个自定义属性先注册成 <color>/<number> 才能插值；只有点开关的那 600ms 才给 body 挂
+      // transition（html.bw-ui-anim），设置面板里拖滑条不经过这个 class，仍然是实时跟手的。
+      '@property --bw-veil{syntax:"<number>";inherits:true;initial-value:0.14;}',
+      '@property --bw-s-base{syntax:"<color>";inherits:true;initial-value:rgba(255,255,255,0.66);}',
+      '@property --bw-s-1{syntax:"<color>";inherits:true;initial-value:rgba(255,255,255,0.64);}',
+      '@property --bw-s-2{syntax:"<color>";inherits:true;initial-value:rgba(255,255,255,0.72);}',
+      '@property --bw-s-side{syntax:"<color>";inherits:true;initial-value:rgba(255,255,255,0.64);}',
+      'html{--bw-ui-fade-ms:600ms;}',
+      'html.bw-ui-anim body{transition:--bw-veil var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-base var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-1 var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-2 var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-side var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1);}',
       '#bw-fish-restore{position:fixed;right:16px;bottom:16px;z-index:2147483647;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(10,12,18,0.42);color:#fff;font-size:12px;line-height:28px;cursor:pointer;opacity:0.18;transition:opacity .2s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}',
       '#bw-fish-restore:hover{opacity:1;}',
       'html.bw-fish,html.bw-fish body{background:#05070c!important;}',
@@ -577,6 +587,9 @@ window.__ModuleLoader__.load({
     // ---------- 界面变淡：对话标题旁的小胶囊开关（conversation.header.leading） ----------
     const KEY_FADE = 'bing-wallpaper-ui-fade-value'
     const KEY_FADE_ON = 'bing-wallpaper-ui-fade-on'
+    // 开关切换时整屏亮度渐变的时长；和 CSS 里的 --bw-ui-fade-ms 保持一致
+    const UI_FADE_MS = 600
+    let uiFadeAnimTimer = 0
     let fadeOn = true
     function clampFade(v) {
       const n = Number(v)
@@ -588,12 +601,25 @@ window.__ModuleLoader__.load({
     function readFadeOn() {
       try { return localStorage.getItem(KEY_FADE_ON) !== '0' } catch { return true }
     }
-    function applyFadeState(on, v) {
+    function applyFadeState(on, v, animate) {
       const val = clampFade(v)
       fadeOn = !!on
+      const root = document.documentElement
       // 「淡」= 表面更透（壁纸更清楚），不再动 #root 的 opacity：
       // 关闭时表面仍是半透明，壁纸不会消失成黑屏。
-      document.documentElement.classList.toggle('bw-ui-fade', fadeOn)
+      if (animate) {
+        // 先挂过渡并强制算一次样式，再切 bw-ui-fade —— 同一帧里新加的 transition 不一定参与这次过渡
+        root.classList.add('bw-ui-anim')
+        try {
+          if (document.body) void window.getComputedStyle(document.body).getPropertyValue('--bw-s-base')
+        } catch {}
+        if (uiFadeAnimTimer) clearTimeout(uiFadeAnimTimer)
+        uiFadeAnimTimer = setTimeout(function () {
+          uiFadeAnimTimer = 0
+          try { root.classList.remove('bw-ui-anim') } catch {}
+        }, UI_FADE_MS + 80)
+      }
+      root.classList.toggle('bw-ui-fade', fadeOn)
       try { localStorage.setItem(KEY_FADE, String(val)) } catch {}
       try { localStorage.setItem(KEY_FADE_ON, fadeOn ? '1' : '0') } catch {}
     }
@@ -608,7 +634,12 @@ window.__ModuleLoader__.load({
         'aria-checked': String(on),
         'aria-label': '界面变淡',
         title: on ? '界面更淡（壁纸更清楚），点一下恢复常态' : '点一下让界面更淡、壁纸更清楚',
-        onClick: () => setOn((v) => !v),
+        onClick: () => {
+          const next = !on
+          setOn(next)
+          // 点的那一下立即开始渐变；上面 useEffect 随后会用同一状态再应用一次（值没变，不会重置过渡）
+          applyFadeState(next, readFade(), true)
+        },
       }, h('span', { className: 'bw-toggle-thumb' }))
     }
     // 兜底：标题区 slot 不可用时，退回右侧固定小开关
@@ -628,10 +659,14 @@ window.__ModuleLoader__.load({
         fadeOn = readFadeOn()
         box.setAttribute('aria-checked', String(fadeOn))
         box.title = fadeOn ? '界面更淡（壁纸更清楚），点一下恢复常态' : '点一下让界面更淡、壁纸更清楚'
-        applyFadeState(fadeOn, readFade())
       }
-      box.addEventListener('click', () => { fadeOn = !fadeOn; applyFadeState(fadeOn, readFade()); paint() })
+      box.addEventListener('click', () => {
+        fadeOn = !fadeOn
+        applyFadeState(fadeOn, readFade(), true)
+        paint()
+      })
       document.body.appendChild(box)
+      applyFadeState(readFadeOn(), readFade())
       paint()
     }
 
