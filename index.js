@@ -14,6 +14,10 @@ const STORE_ROOT = path.join(os.homedir(), '.dsh', 'bing-wallpaper-cache')
 const META_DIR = path.join(STORE_ROOT, 'meta')
 const IMG_DIR = path.join(STORE_ROOT, 'img')
 const IMG_MAX_BYTES = 800 * 1024 * 1024
+// 屏蔽表：点信息卡里的「屏蔽这张 / 屏蔽画师」会追加到这里；也可以直接手改这个 json（改完刷新页面生效）
+const BLOCK_FILE = path.join(os.homedir(), '.dsh', 'bing-wallpaper-block.json')
+let _block = null
+let _blockKey = null
 // pixiv 登录态文件：环境变量 BING_WALLPAPER_PIXIV_COOKIE 或插件配置 pixivCookie 可覆盖，
 // 默认 ~/.dsh/bing-wallpaper-pixiv.json（Windows 是 C:\Users\<你>\.dsh\bing-wallpaper-pixiv.json）
 const COOKIE_FILE_DEFAULT = path.join(os.homedir(), '.dsh', 'bing-wallpaper-pixiv.json')
@@ -51,6 +55,76 @@ let _extraKey = null
 // 记事本另存的 JSON 常带 BOM，直接 JSON.parse 会炸，先剥掉
 function parseJsonLoose(raw) {
   return JSON.parse(String(raw).replace(/^\uFEFF/, ''))
+}
+
+function strList(v) {
+  return Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : []
+}
+// 画师名带 🔞 / R-18 之类标记的，非 R18 源直接跳过
+function artistMarked(name) {
+  return /🔞|r[-\s]?18|18\+|成人|nsfw|adult/i.test(String(name || ''))
+}
+// 按修改时间热加载屏蔽表：页面刷新即可生效，不用重启 DSH
+function loadBlock() {
+  let stat = null
+  try { stat = fs.statSync(BLOCK_FILE) } catch { _block = { links: [], artists: [], tags: [] }; _blockKey = null; return _block }
+  const key = stat.mtimeMs + ':' + stat.size
+  if (_block && _blockKey === key) return _block
+  try {
+    const j = parseJsonLoose(fs.readFileSync(BLOCK_FILE, 'utf8'))
+    _block = { links: strList(j.links), artists: strList(j.artists), tags: strList(j.tags) }
+  } catch {
+    _block = { links: [], artists: [], tags: [] }
+  }
+  _blockKey = key
+  return _block
+}
+async function saveBlock(block) {
+  await fsp.mkdir(path.dirname(BLOCK_FILE), { recursive: true })
+  const tmp = BLOCK_FILE + '.tmp'
+  await fsp.writeFile(tmp, JSON.stringify(block, null, 2), 'utf8')
+  await fsp.rename(tmp, BLOCK_FILE)
+  _block = block
+  const st = fs.statSync(BLOCK_FILE)
+  _blockKey = st.mtimeMs + ':' + st.size
+}
+function blockHit(item) {
+  const b = loadBlock()
+  if (item.link && b.links.indexOf(item.link) >= 0) return true
+  const artist = ((item.copyright || '').split(' · ')[1] || '').toLowerCase()
+  if (artist && b.artists.some((a) => artist.indexOf(a.toLowerCase()) >= 0)) return true
+  if (b.tags.length) {
+    const blob = ((item.title || '') + ' · ' + (item.intro || '')).toLowerCase()
+    if (b.tags.some((t) => blob.indexOf(t.toLowerCase()) >= 0)) return true
+  }
+  return false
+}
+// allowMarked=true（R18 源）时不过滤画师名里的 🔞 标记
+function filterBlocked(items, allowMarked) {
+  return (items || []).filter((it) => {
+    if (blockHit(it)) return false
+    if (allowMarked) return true
+    const artist = ((it.copyright || '').split(' · ')[1] || '')
+    return !artistMarked(artist)
+  })
+}
+function readJsonBody(req, limit) {
+  const max = limit || 64 * 1024
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (c) => {
+      size += c.length
+      if (size > max) { reject(new Error('body too large')); try { req.destroy() } catch {} return }
+      chunks.push(c)
+    })
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8')
+      if (!raw) return resolve({})
+      try { resolve(JSON.parse(raw)) } catch { resolve({}) }
+    })
+    req.on('error', reject)
+  })
 }
 // 按修改时间热加载：改完 json 保存，刷新页面就能在「源」下拉框里看到，不用重启 DSH
 function loadExtraSources() {
@@ -420,6 +494,23 @@ export function apply(ctx, config) {
             res.end(img.body)
             return
           }
+          // 屏蔽表：POST { link, artist } 追加一条（信息卡按钮用），GET 返回当前表
+          if (p === '/bing-wallpaper/block' || p === '/bing-wallpaper/block/') {
+            if (req.method === 'POST') {
+              const body = await readJsonBody(req)
+              const link = body && body.link ? String(body.link) : ''
+              const artist = body && body.artist ? String(body.artist) : ''
+              if (!link && !artist) { sendJson(res, 400, { ok: false, error: 'link or artist required' }); return }
+              const b = loadBlock()
+              if (link && b.links.indexOf(link) < 0) b.links.push(link)
+              if (artist && !b.artists.some((a) => a.toLowerCase() === artist.toLowerCase())) b.artists.push(artist)
+              await saveBlock(b)
+              sendJson(res, 200, { ok: true, block: b })
+              return
+            }
+            sendJson(res, 200, { ok: true, block: loadBlock() })
+            return
+          }
           if (p === '/bing-wallpaper/meta' || p === '/bing-wallpaper/meta/') {
             const src = url.searchParams.get('src') || DEFAULT_SRC
             sendJson(res, 200, await getMeta(src))
@@ -444,7 +535,7 @@ async function getMeta(src) {
   const hit = cache.get(cacheKey)
   if (hit) {
     const ttl = hit.data && hit.data.stale ? STALE_RETRY_MS : CACHE_MS
-    if (now - hit.at < ttl) return hit.data
+    if (now - hit.at < ttl) return { ...hit.data, items: filterBlocked(hit.data.items, !!s.r18) }
   }
 
   // 刚失败过就先别重试，离线时直接回放上次缓存的列表（避免每次切源都等超时）
@@ -452,7 +543,7 @@ async function getMeta(src) {
   if (now - lastFail < STALE_RETRY_MS) {
     const saved = await loadMetaDisk(s.id)
     if (saved) {
-      const data = { ok: true, src: s.id, items: saved.items, stale: true, savedAt: saved.at }
+      const data = { ok: true, src: s.id, items: filterBlocked(saved.items, !!s.r18), stale: true, savedAt: saved.at }
       cache.set(cacheKey, { at: now, data })
       return data
     }
@@ -467,7 +558,7 @@ async function getMeta(src) {
     else if (s.kind === 'dili360') items = await getDili360Items(s)
     else if (s.kind === 'natgeo') items = await getNatgeoItems(s)
 
-    const data = { ok: true, src: s.id, items }
+    const data = { ok: true, src: s.id, items: filterBlocked(items, !!s.r18) }
     cache.set(cacheKey, { at: now, data })
     if (cache.size > 200) cache.clear()
     failAt.delete(s.id)
@@ -477,7 +568,7 @@ async function getMeta(src) {
     failAt.set(s.id, now)
     const saved = await loadMetaDisk(s.id)
     if (saved) {
-      const data = { ok: true, src: s.id, items: saved.items, stale: true, savedAt: saved.at, warning: String((err && err.message) || err) }
+      const data = { ok: true, src: s.id, items: filterBlocked(saved.items, !!s.r18), stale: true, savedAt: saved.at, warning: String((err && err.message) || err) }
       cache.set(cacheKey, { at: now, data })
       return data
     }
@@ -529,7 +620,7 @@ async function getSafebooruItems(s) {
   const json = await resp.json()
   const all = Array.isArray(json) ? json : []
 
-  const safe = all.filter((p) => p.rating === 'safe')
+  const safe = all.filter((p) => p.rating === 'safe' && !artistMarked(p.owner))
   const rich = safe.filter((p) => !hasBoringBg(p.tags))
   const base = rich.length >= 4 ? rich : safe
   const land = base.filter((p) => p.width >= p.height * 1.1)
@@ -819,6 +910,7 @@ async function getPixivItems(s) {
         if (it.xRestrict !== 0 || hasExpTag(it.tags)) continue
       }
       if (isPromoWork(it)) continue // 广告 / 促销 / 约稿招募不参与壁纸轮换
+      if (!s.r18 && artistMarked(it.userName)) continue // 画师名带 🔞 标记的非 R18 作品直接跳过
       // 角色源互相串味（搜「エミリア」会带出レム/ラム 的多人图）：source.not 里的词出现在标题或标签就跳过
       const blob = [(it.title || '')].concat((Array.isArray(it.tags) ? it.tags : []).map((t) => (typeof t === 'string' ? t : (t && (t.tag || t.translate_name)) || ''))).join(' ').toLowerCase()
       if (s.not && s.not.length) {
@@ -867,7 +959,7 @@ async function getPixivRanking(s) {
   let json
   try { json = JSON.parse(resp.body.toString('utf8')) } catch (e) { throw new Error('pixiv rank 返回非 JSON') }
   const arr = (json.contents || []).filter(Boolean)
-  const safe = arr.filter((it) => !(it.illust_content_type && it.illust_content_type.sexual) && !isPromoWork(it))
+  const safe = arr.filter((it) => !(it.illust_content_type && it.illust_content_type.sexual) && !isPromoWork(it) && !artistMarked(it.user_name))
   const land = safe.filter((it) => it.width >= it.height * 1.05)
   const others = safe.filter((x) => !(x.width >= x.height * 1.05))
   const seed = daySeed()

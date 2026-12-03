@@ -1163,6 +1163,31 @@ window.__ModuleLoader__.load({
       const goRef = React.useRef(null)
       goRef.current = go
 
+      // 屏蔽这张 / 屏蔽画师：写入服务端屏蔽表，立刻从当前列表移除并回到第一张
+      const onBlock = (payload) => {
+        const link = payload && payload.link ? payload.link : ''
+        const artist = payload && payload.artist ? payload.artist : ''
+        setOpen(false)
+        setItems((prev) => {
+          if (!prev) return prev
+          return prev.filter((it) => {
+            if (link && it.link === link) return false
+            if (artist && String(it.copyright || '').indexOf(artist) >= 0) return false
+            return true
+          })
+        })
+        setIdx(0)
+        writeIdx(0)
+        try {
+          fetch('/bing-wallpaper/block', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ link, artist }),
+          }).catch(() => {})
+        } catch (e) { try { console.error('[bing-wallpaper] block failed', e) } catch {} }
+      }
+
       // 自动切换：开启后每 N 分钟自动换下一张；面板里改了立刻生效
       React.useEffect(() => {
         if (!(auto.minutes > 0) || list.length < 2) return undefined
@@ -1191,13 +1216,15 @@ window.__ModuleLoader__.load({
       const onDelete = () => {
         if (srcList.length <= 1) return
         const curSrc = srcList.find((s) => s.id === src) || srcList[0]
+        // 删掉当前源后，切到它后面最近的一个，而不是跳回第一个源
+        const at = srcList.findIndex((s) => s.id === curSrc.id)
+        const nextSrc = srcList[at + 1] || srcList[at - 1] || null
         const nh = Array.from(new Set([...hidden, curSrc.id]))
         writeHidden(nh)
         setHidden(nh)
-        const rest = srcList.filter((s) => s.id !== curSrc.id)
-        if (rest.length) {
-          setSrc(rest[0].id)
-          writeSrc(rest[0].id)
+        if (nextSrc) {
+          setSrc(nextSrc.id)
+          writeSrc(nextSrc.id)
         }
       }
       const onRestore = () => {
@@ -1237,7 +1264,7 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', style: btnStyle, onClick: () => setOpen(true), title: '了解这张壁纸' }, '了解'),
         h('button', { type: 'button', style: btnStyle, onClick: onDelete, title: '删除当前壁纸源（可恢复）' }, '删除'),
         hidden.length > 0 ? h('button', { type: 'button', style: btnStyle, onClick: onRestore, title: '恢复所有已删除的源' }, '恢复') : null,
-        open && cur && h(InfoCard, { item: cur, onClose: () => setOpen(false), onView: setViewer }),
+        open && cur && h(InfoCard, { item: cur, onClose: () => setOpen(false), onView: setViewer, onBlock }),
         tuneOpen && h(TunePanel, { t: tune, onChange: onTune, a: anim, onAnim, z: auto, onAuto, onClose: () => setTuneOpen(false) }),
         viewer ? h('div', {
           style: { position: 'fixed', inset: 0, zIndex: 10001, background: 'rgba(0,0,0,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out' },
@@ -1254,7 +1281,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function InfoCard({ item, onClose, onView }) {
+    function InfoCard({ item, onClose, onView, onBlock }) {
       const overlayStyle = {
         position: 'fixed', inset: 0, zIndex: 9999,
         background: 'rgba(0,0,0,0.35)',
@@ -1274,6 +1301,8 @@ window.__ModuleLoader__.load({
         color: '#6ea8ff', textDecoration: 'none', fontSize: '13px',
         cursor: 'pointer',
       }
+      const actStyle = { ...linkStyle, marginTop: 0, border: 'none', background: 'transparent', padding: 0, fontFamily: 'inherit', color: '#ff9b9b' }
+      const artist = ((item.copyright || '').split(' · ')[1] || '').trim()
 
       return h('div', { style: overlayStyle, onClick: onClose },
         h('div', { style: cardStyle, onClick: (e) => e.stopPropagation() },
@@ -1292,7 +1321,21 @@ window.__ModuleLoader__.load({
             type: 'button',
             style: { ...linkStyle, border: 'none', background: 'transparent', padding: 0, fontFamily: 'inherit' },
             onClick: (e) => { e.stopPropagation(); if (onView) onView(item) },
-          }, '看大图（原图）') : null
+          }, '看大图（原图）') : null,
+          h('div', { style: { marginTop: '16px', display: 'flex', gap: '18px', alignItems: 'center' } },
+            item.link ? h('button', {
+              type: 'button',
+              style: actStyle,
+              title: '以后不再选到这张',
+              onClick: (e) => { e.stopPropagation(); if (onBlock) onBlock({ link: item.link }) },
+            }, '屏蔽这张') : null,
+            artist ? h('button', {
+              type: 'button',
+              style: actStyle,
+              title: '以后不再选到这位画师的作品',
+              onClick: (e) => { e.stopPropagation(); if (onBlock) onBlock({ artist }) },
+            }, '屏蔽画师') : null
+          )
         )
       )
     }
