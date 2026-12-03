@@ -1163,29 +1163,43 @@ window.__ModuleLoader__.load({
       const goRef = React.useRef(null)
       goRef.current = go
 
-      // 屏蔽这张 / 屏蔽画师：写入服务端屏蔽表，立刻从当前列表移除并回到第一张
-      const onBlock = (payload) => {
-        const link = payload && payload.link ? payload.link : ''
-        const artist = payload && payload.artist ? payload.artist : ''
-        setOpen(false)
-        setItems((prev) => {
-          if (!prev) return prev
-          return prev.filter((it) => {
-            if (link && it.link === link) return false
-            if (artist && String(it.copyright || '').indexOf(artist) >= 0) return false
-            return true
-          })
-        })
-        setIdx(0)
-        writeIdx(0)
+      // 从候选列表里删掉匹配项，并尽量停在当前位置（删的是当前这张就自然落到下一张）
+      const dropFromList = (pred) => {
+        const next = list.filter((it) => !pred(it))
+        if (next.length === list.length) return
+        setItems(next)
+        const ni = Math.min(idx, Math.max(0, next.length - 1))
+        setIdx(ni)
+        writeIdx(ni)
+      }
+
+      const postBlock = (body) => {
         try {
           fetch('/bing-wallpaper/block', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
-            body: JSON.stringify({ link, artist }),
+            body: JSON.stringify(body),
           }).catch(() => {})
         } catch (e) { try { console.error('[bing-wallpaper] block failed', e) } catch {} }
+      }
+
+      // 删除源里的这张图：写进服务端屏蔽表，所有源以后都不再出现它
+      const onDeleteImage = () => {
+        if (!cur || !cur.link) return
+        const link = cur.link
+        setOpen(false)
+        dropFromList((it) => it.link === link)
+        postBlock({ link })
+      }
+
+      // 屏蔽这张 / 屏蔽画师：写入服务端屏蔽表，立刻从当前列表移除
+      const onBlock = (payload) => {
+        const link = payload && payload.link ? payload.link : ''
+        const artist = payload && payload.artist ? payload.artist : ''
+        setOpen(false)
+        dropFromList((it) => (link && it.link === link) || (artist && String(it.copyright || '').indexOf(artist) >= 0))
+        postBlock({ link, artist })
       }
 
       // 自动切换：开启后每 N 分钟自动换下一张；面板里改了立刻生效
@@ -1197,11 +1211,19 @@ window.__ModuleLoader__.load({
 
       const onChangeSrc = (e) => {
         const v = e.target.value
+        // 选中「已删除」的源 = 顺手恢复它
+        if (hidden.includes(v)) {
+          const nh = hidden.filter((x) => x !== v)
+          writeHidden(nh)
+          setHidden(nh)
+        }
         setSrc(v)
         writeSrc(v)
       }
 
-      const srcList = (sources && sources.length ? sources : FALLBACK_SOURCES).filter((s) => !hidden.includes(s.id))
+      const allSrc = sources && sources.length ? sources : FALLBACK_SOURCES
+      const srcList = allSrc.filter((s) => !hidden.includes(s.id))
+      const goneList = allSrc.filter((s) => hidden.includes(s.id))
 
       // 若当前选中的源被删掉了（或隐藏列表来自上次会话），自动落到第一个可用源
       React.useEffect(() => {
@@ -1216,6 +1238,7 @@ window.__ModuleLoader__.load({
       const onDelete = () => {
         if (srcList.length <= 1) return
         const curSrc = srcList.find((s) => s.id === src) || srcList[0]
+        if (!window.confirm('删除整个「' + curSrc.label + '」源？\n之后可在下拉框最底部选中它恢复，或点「恢复」全部找回。')) return
         // 删掉当前源后，切到它后面最近的一个，而不是跳回第一个源
         const at = srcList.findIndex((s) => s.id === curSrc.id)
         const nextSrc = srcList[at + 1] || srcList[at - 1] || null
@@ -1249,8 +1272,11 @@ window.__ModuleLoader__.load({
       const btnStyle = { ...base, padding: '4px 10px' }
 
       return h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
-        h('select', { style: selStyle, value: src, onChange: onChangeSrc, title: '切换壁纸源' },
-          srcList.map((s) => h('option', { key: s.id, value: s.id, style: { color: '#f2f4f8', background: '#181a20' } }, s.label))),
+        h('select', { style: selStyle, value: src, onChange: onChangeSrc, title: '切换壁纸源（已删除的在最下面，选中即恢复）' },
+          srcList.map((s) => h('option', { key: s.id, value: s.id, style: { color: '#f2f4f8', background: '#181a20' } }, s.label)),
+          goneList.length ? h('optgroup', { label: '已删除（选中可恢复）' },
+            goneList.map((s) => h('option', { key: s.id, value: s.id, style: { color: '#8a8f99', background: '#181a20' } }, s.label))
+          ) : null),
         h('button', { type: 'button', style: arrowStyle, onClick: () => go(-1), title: '上一张' }, '‹'),
         h('button', { type: 'button', style: arrowStyle, onClick: () => go(1), title: '下一张' }, '›'),
         h('button', {
@@ -1262,7 +1288,8 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', style: btnStyle, onClick: enterFish, title: '只看壁纸（隐藏 DSH 界面，Esc 恢复）' }, '只看图'),
         h('button', { type: 'button', style: zoom ? { ...btnStyle, boxShadow: '0 0 0 2px #6ea8ff', background: 'rgba(110,168,255,0.22)' } : btnStyle, onClick: () => setZoom((v) => !v), title: zoom ? '固定当前缩放比例' : '开启滚轮缩放（滚轮调整，再点固定）' }, zoom ? '固定' : '缩放'),
         h('button', { type: 'button', style: btnStyle, onClick: () => setOpen(true), title: '了解这张壁纸' }, '了解'),
-        h('button', { type: 'button', style: btnStyle, onClick: onDelete, title: '删除当前壁纸源（可恢复）' }, '删除'),
+        h('button', { type: 'button', style: btnStyle, onClick: onDeleteImage, title: '删除当前这张图（所有源都不再出现，可在屏蔽文件里找回）' }, '删图'),
+        h('button', { type: 'button', style: btnStyle, onClick: onDelete, title: '删除整个当前壁纸源（可在下拉框底部或「恢复」找回）' }, '删源'),
         hidden.length > 0 ? h('button', { type: 'button', style: btnStyle, onClick: onRestore, title: '恢复所有已删除的源' }, '恢复') : null,
         open && cur && h(InfoCard, { item: cur, onClose: () => setOpen(false), onView: setViewer, onBlock }),
         tuneOpen && h(TunePanel, { t: tune, onChange: onTune, a: anim, onAnim, z: auto, onAuto, onClose: () => setTuneOpen(false) }),
