@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
       '#bing-wallpaper-bg .bw-layer{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background-position:center center;background-size:var(--bw-size,cover);background-repeat:no-repeat;opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);will-change:opacity;}',
       '#bing-wallpaper-bg .bw-layer.bw-on{opacity:1;}',
       // 边缘填充（实验）：同一张图铺满 + 模糊压暗垫在最底下，缩放/竖图留下的两侧不再是死黑
-      '#bing-wallpaper-bg .bw-edge{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;background-position:center center;background-size:cover;background-repeat:no-repeat;filter:blur(28px) brightness(0.42) saturate(1.25);transform:scale(1.18);opacity:0;transition:opacity 420ms ease;pointer-events:none;}',
+      '#bing-wallpaper-bg .bw-edge{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;background-position:center center;background-size:cover;background-repeat:no-repeat;filter:blur(28px) brightness(0.42) saturate(1.25);transform:scale(1.18);opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);pointer-events:none;}',
       '#bing-wallpaper-bg .bw-edge.bw-on{opacity:1;}',
       // 遮罩浓度改成变量：默认态只压一点点（壁纸仍是照片的样子），「界面变淡」时几乎不压
       '#bing-wallpaper-scrim{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:rgba(0,0,0,var(--bw-veil,0.14));}',
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
       'html.bw-fish #bing-wallpaper-bg{z-index:0!important;}',
       '#bw-zoom-hint{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:2147483647;padding:6px 12px;border-radius:999px;background:rgba(16,20,30,0.86);color:#e8eaf0;font-size:12px;line-height:18px;pointer-events:none;display:none;box-shadow:0 2px 10px rgba(0,0,0,0.35);}',
       '#bw-ui-fade{position:fixed;top:50%;right:14px;transform:translateY(-50%);z-index:2147483646;}',
-      '.bw-toggle{position:relative;display:inline-flex;align-items:center;width:44px;height:24px;flex:none;padding:0;border:0;transition:background .2s ease,opacity .2s ease;border-radius:999px;background:var(--dsw-alias-state-idle-primary,rgba(120,128,148,0.55));cursor:pointer;vertical-align:middle;transition:background .18s ease,filter .18s ease;}',
+      '.bw-toggle{position:relative;display:inline-flex;align-items:center;width:44px;height:24px;flex:none;padding:0;border:0;transition:background .3s ease,opacity .3s ease;border-radius:999px;background:var(--dsw-alias-state-idle-primary,rgba(120,128,148,0.55));cursor:pointer;vertical-align:middle;transition:background .18s ease,filter .18s ease;}',
       '.bw-toggle:hover{filter:brightness(1.06);}',
       '.bw-toggle[aria-checked="true"]{background:var(--wbg-ramp-90,linear-gradient(90deg,#2f5ce0 0%,#6b4bdd 40%,#b82585 100%));}',
       '.bw-toggle:focus-visible{outline:2px solid #6ea8ff;outline-offset:3px;}',
@@ -827,7 +827,7 @@ window.__ModuleLoader__.load({
                   color: active ? '#cfe1ff' : '#c8ccd4',
                   borderRadius: '999px', padding: '3px 12px', cursor: 'pointer',
                   fontFamily: 'inherit', fontSize: '11px', lineHeight: '16px',
-                  transition: 'background .18s ease, border-color .18s ease, color .18s ease',
+                  transition: 'background .32s ease, border-color .32s ease, color .32s ease',
                 },
               }, on ? '开' : '关')
             })
@@ -856,7 +856,7 @@ window.__ModuleLoader__.load({
                 color: on ? '#cfe1ff' : '#c8ccd4',
                 borderRadius: '999px', padding: '3px 9px', cursor: 'pointer',
                 fontFamily: 'inherit', fontSize: '11px', lineHeight: '16px',
-                transition: 'background .18s ease, border-color .18s ease, color .18s ease',
+                transition: 'background .32s ease, border-color .32s ease, color .32s ease',
               },
             }, m ? (m >= 60 ? '1 小时' : m + ' 分') : '关闭')
           })
