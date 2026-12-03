@@ -10,8 +10,11 @@ window.__ModuleLoader__.load({
       // 背景是两层叠着的：新图先画在下面那层，再把上一层淡出，切换不再"啪"地跳。
       // --bw-size 由 applyZoom() 统一控制（cover / contain / 手动缩放），--bw-fade-ms 是渐变时长
       '#bing-wallpaper-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;overflow:hidden;pointer-events:none;background-color:#07090f;background-position:center center;background-size:cover;background-repeat:no-repeat;--bw-size:cover;--bw-fade-ms:600ms;}',
-      '#bing-wallpaper-bg .bw-layer{position:absolute;left:0;top:0;width:100%;height:100%;background-position:center center;background-size:var(--bw-size,cover);background-repeat:no-repeat;opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);will-change:opacity;}',
+      '#bing-wallpaper-bg .bw-layer{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background-position:center center;background-size:var(--bw-size,cover);background-repeat:no-repeat;opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);will-change:opacity;}',
       '#bing-wallpaper-bg .bw-layer.bw-on{opacity:1;}',
+      // 边缘填充（实验）：同一张图铺满 + 模糊压暗垫在最底下，缩放/竖图留下的两侧不再是死黑
+      '#bing-wallpaper-bg .bw-edge{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;background-position:center center;background-size:cover;background-repeat:no-repeat;filter:blur(28px) brightness(0.42) saturate(1.25);transform:scale(1.18);opacity:0;transition:opacity 420ms ease;pointer-events:none;}',
+      '#bing-wallpaper-bg .bw-edge.bw-on{opacity:1;}',
       // 遮罩浓度改成变量：默认态只压一点点（壁纸仍是照片的样子），「界面变淡」时几乎不压
       '#bing-wallpaper-scrim{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:rgba(0,0,0,var(--bw-veil,0.14));}',
       '#bw-fish-restore{position:fixed;right:16px;bottom:16px;z-index:2147483647;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(10,12,18,0.42);color:#fff;font-size:12px;line-height:28px;cursor:pointer;opacity:0.18;transition:opacity .2s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}',
@@ -22,7 +25,7 @@ window.__ModuleLoader__.load({
       'html.bw-fish #bing-wallpaper-bg{z-index:0!important;}',
       '#bw-zoom-hint{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:2147483647;padding:6px 12px;border-radius:999px;background:rgba(16,20,30,0.86);color:#e8eaf0;font-size:12px;line-height:18px;pointer-events:none;display:none;box-shadow:0 2px 10px rgba(0,0,0,0.35);}',
       '#bw-ui-fade{position:fixed;top:50%;right:14px;transform:translateY(-50%);z-index:2147483646;}',
-      '.bw-toggle{position:relative;display:inline-flex;align-items:center;width:44px;height:24px;flex:none;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-state-idle-primary,rgba(120,128,148,0.55));cursor:pointer;vertical-align:middle;transition:background .18s ease,filter .18s ease;}',
+      '.bw-toggle{position:relative;display:inline-flex;align-items:center;width:44px;height:24px;flex:none;padding:0;border:0;transition:background .2s ease,opacity .2s ease;border-radius:999px;background:var(--dsw-alias-state-idle-primary,rgba(120,128,148,0.55));cursor:pointer;vertical-align:middle;transition:background .18s ease,filter .18s ease;}',
       '.bw-toggle:hover{filter:brightness(1.06);}',
       '.bw-toggle[aria-checked="true"]{background:var(--wbg-ramp-90,linear-gradient(90deg,#2f5ce0 0%,#6b4bdd 40%,#b82585 100%));}',
       '.bw-toggle:focus-visible{outline:2px solid #6ea8ff;outline-offset:3px;}',
@@ -196,6 +199,7 @@ window.__ModuleLoader__.load({
         bgNatH = last.h || 0
         tuneSize()
         applyZoom()
+        paintEdge(last.u)
       }
     }
     let lastBgUrl = ''
@@ -208,8 +212,9 @@ window.__ModuleLoader__.load({
     // ---------- 切换动画 + 预缓存参数 ----------
     //   fadeMs ：两张壁纸交叉淡化用多久，0 = 直接切换
     //   preload：切到某个源后，后台提前把后面几张图下载到本地缓存（0 = 不预缓存）
+    //   edge   ：实验性边缘填充 —— 缩放后两侧空白用同一张图的模糊版本补色，默认开
     const KEY_ANIM = 'bing-wallpaper-anim'
-    const ANIM_DEFAULT = { fadeMs: 600, preload: 3 }
+    const ANIM_DEFAULT = { fadeMs: 600, preload: 3, edge: true }
     function clampInt(v, min, max, dflt) {
       const n = Math.round(Number(v))
       if (!isFinite(n)) return dflt
@@ -221,6 +226,7 @@ window.__ModuleLoader__.load({
       return {
         fadeMs: clampInt(raw.fadeMs, 0, 2000, ANIM_DEFAULT.fadeMs),
         preload: clampInt(raw.preload, 0, 8, ANIM_DEFAULT.preload),
+        edge: !(raw.edge === 0 || raw.edge === false),
       }
     }
     function writeAnim(patch) {
@@ -240,6 +246,7 @@ window.__ModuleLoader__.load({
       if (!bgEl || !bgEl.style) return
       const a = readAnim()
       if (typeof bgEl.style.setProperty === 'function') bgEl.style.setProperty('--bw-fade-ms', a.fadeMs + 'ms')
+      applyEdge()
     }
     // 控制台：bwAnim({ fadeMs: 0 }) / bwAnim({ preload: 6 }) / bwAnim({ reset: 1 }) / bwAnim()
     window.bwAnim = function (patch) {
@@ -297,8 +304,42 @@ window.__ModuleLoader__.load({
     let bgActive = 0
     let bgToken = 0
     let bgLoadToken = 0
+    let edgeEl = null
+
+    // 实验性边缘填充：.bw-edge 用同一张图 cover + 模糊，垫在两层下面给空白处补色
+    function applyEdge() {
+      if (!edgeEl) return
+      const on = readAnim().edge
+      const hasImg = edgeEl.style && edgeEl.style.backgroundImage && edgeEl.style.backgroundImage !== 'none'
+      if (on && hasImg) edgeEl.classList.add('bw-on')
+      else edgeEl.classList.remove('bw-on')
+    }
+    function paintEdge(url) {
+      if (!edgeEl || !edgeEl.style) return
+      if (!url) {
+        edgeEl.style.backgroundImage = 'none'
+        edgeEl.classList.remove('bw-on')
+        return
+      }
+      edgeEl.style.backgroundImage = 'url("' + url + '")'
+      applyEdge()
+    }
+    function ensureEdge() {
+      if (!bgEl) return
+      if (edgeEl && edgeEl.parentNode === bgEl) return
+      const kids = bgEl.children || []
+      for (let i = 0; i < kids.length; i++) {
+        if (kids[i] && /(^|\s)bw-edge(\s|$)/.test(String(kids[i].className || ''))) { edgeEl = kids[i]; break }
+      }
+      if (!edgeEl) {
+        edgeEl = document.createElement('div')
+        edgeEl.className = 'bw-edge'
+        bgEl.appendChild(edgeEl)
+      }
+    }
     function ensureLayers() {
       if (!bgEl) return
+      ensureEdge()
       const kids = bgEl.children || []
       const found = []
       for (let i = 0; i < kids.length; i++) {
@@ -327,12 +368,13 @@ window.__ModuleLoader__.load({
     }
     function swapTo(url) {
       if (!bgEl) return
-      if (!bgLayers.length) { bgEl.style.backgroundImage = 'url("' + url + '")'; return }
+      if (!bgLayers.length) { bgEl.style.backgroundImage = 'url("' + url + '")'; paintEdge(url); return }
       const token = ++bgToken
       const next = bgActive === 0 ? 1 : 0
       bgActive = next // 先认领，连续快速切换时两层轮流用，不会撞到同一层
       const nextEl = bgLayers[next]
       nextEl.style.backgroundImage = 'url("' + url + '")'
+      paintEdge(url)
       // 让浏览器先按新图把这一层画出来，再改透明度，渐变才有东西可以过渡
       if (typeof nextEl.offsetWidth === 'number') void nextEl.offsetWidth
       const reveal = () => {
@@ -355,6 +397,7 @@ window.__ModuleLoader__.load({
         }
         bgEl.style.backgroundImage = 'none'
         lastBgUrl = ''
+        paintEdge('')
         return
       }
       if (url === lastBgUrl) {
@@ -767,6 +810,29 @@ window.__ModuleLoader__.load({
           value: anim.preload, min: 0, max: 8, step: 1,
           onChange: (v) => setAnim({ preload: v }),
         }),
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginTop: '6px' } },
+          h('span', { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
+            h('span', null, '边缘填充（实验）'),
+            h('span', { style: { color: '#9aa1ad' } }, anim.edge ? '缩放后两侧用模糊边缘补色' : '两侧保持黑色')),
+          h('div', { style: { display: 'flex', gap: '6px', flexShrink: 0 } },
+            [1, 0].map((on) => {
+              const active = anim.edge === !!on
+              return h('button', {
+                key: 'bw-edge-' + on,
+                type: 'button',
+                onClick: () => setAnim({ edge: !!on }),
+                style: {
+                  border: '1px solid ' + (active ? '#6ea8ff' : 'rgba(255,255,255,0.16)'),
+                  background: active ? 'rgba(110,168,255,0.18)' : 'transparent',
+                  color: active ? '#cfe1ff' : '#c8ccd4',
+                  borderRadius: '999px', padding: '3px 12px', cursor: 'pointer',
+                  fontFamily: 'inherit', fontSize: '11px', lineHeight: '16px',
+                  transition: 'background .18s ease, border-color .18s ease, color .18s ease',
+                },
+              }, on ? '开' : '关')
+            })
+          )
+        ),
         h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#9aa1ad' } },
           h('span', null, '预缓存=空闲时先抓图存本地'),
           h('button', {
@@ -790,6 +856,7 @@ window.__ModuleLoader__.load({
                 color: on ? '#cfe1ff' : '#c8ccd4',
                 borderRadius: '999px', padding: '3px 9px', cursor: 'pointer',
                 fontFamily: 'inherit', fontSize: '11px', lineHeight: '16px',
+                transition: 'background .18s ease, border-color .18s ease, color .18s ease',
               },
             }, m ? (m >= 60 ? '1 小时' : m + ' 分') : '关闭')
           })
