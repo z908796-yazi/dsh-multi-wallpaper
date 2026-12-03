@@ -1,4 +1,4 @@
-// @local/bing-wallpaper — 宿主端：多源壁纸元数据（Bing / Safebooru / pixiv），服务端请求绕过 CORS
+// dsh-multi-wallpaper — 宿主端：多源壁纸元数据（Bing / Safebooru / pixiv），服务端请求绕过 CORS
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import os from 'node:os'

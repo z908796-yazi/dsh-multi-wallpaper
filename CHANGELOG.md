@@ -1,6 +1,12 @@
-﻿# 更新日志
+# 更新日志
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+
+## [1.1.14] - 2026-12-04
+
+### 变更
+
+- **包名改为 `dsh-multi-wallpaper`**：`dsh-wallpapers` 与插件市场里已有的同名插件（L-eleven-1 的「奶皇新」外观预设）撞名，用户搜出来会是两个东西。同步改了 `package.json`、`cordis.patch.yml` 的 bundle name、`client.js` 的模块 id 和 smoke test 里的断言；中文显示名加上英文后缀「多源壁纸 Multi-source Wallpaper」，方便英文界面和搜索。
 
 ## [1.1.13] - 2026-12-04
 

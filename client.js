@@ -1,6 +1,6 @@
-// dsh-wallpapers — 客户端：全屏背景层 + 对话框附近「源切换 / 上一张 / 下一张 / 了解」按钮 + 信息卡
+// dsh-multi-wallpaper — 客户端：全屏背景层 + 对话框附近「源切换 / 上一张 / 下一张 / 了解」按钮 + 信息卡
 window.__ModuleLoader__.load({
-  id: 'dsh-wallpapers',
+  id: 'dsh-multi-wallpaper',
   factory(require) {
     const React = require('react')
     const h = React.createElement

@@ -1,4 +1,4 @@
-﻿# dsh-wallpapers
+# dsh-multi-wallpaper
 
 用 DSH 自己写的壁纸插件，主要功能是把聊天背景换成壁纸。自带多个壁纸源，一个下拉框就能换：
 
@@ -58,15 +58,15 @@
 
 ### 插件市场
 
-在 DSH 的 `插件市场` 里搜 `bing-wallpaper` 安装，装完按 `Ctrl+R` 刷新界面。
+在 DSH 的 `插件市场` 里搜 `dsh-multi-wallpaper` 安装，装完按 `Ctrl+R` 刷新界面。
 
 ### 本地开发（直接挂目录）
 
 ```bash
-git clone https://github.com/<you>/dsh-wallpapers.git
+git clone https://github.com/z908796-yazi/dsh-wallpapers.git
 cd dsh-wallpapers
 # 在 DSH 的 profile 目录里把它链进去（路径按你的实际位置改）
-npm link            # 或者在 profile 的 package.json 里加 "dsh-wallpapers": "link:E:/path/to/dsh-wallpapers"
+npm link            # 或者在 profile 的 package.json 里加 "dsh-multi-wallpaper": "link:E:/path/to/bing-wallpaper"
 ```
 
 DSH 桌面端重启，或界面里 `Ctrl+R`。
@@ -301,7 +301,7 @@ node scripts/smoke-test.mjs
 
 插件市场的来源是 npm 包，所以「上架」= 推 GitHub + 发 npm。三件事要先改：
 
-1. **包名**。现在是 `dsh-wallpapers`（`dsh-bing-wallpaper` 已被别人占用）。你要是想换名字，记得同步改 `cordis.patch.yml` 里的 `name` 和 `client.js` 里的 `id`——这三个地方必须一致。
+1. **包名**。现在是 `dsh-multi-wallpaper`（原来叫 `dsh-wallpapers`，和市场里 L-eleven-1 的同名插件撞名，2026-12 改名）。改名字记得同步改 `package.json` 的 `name`、`cordis.patch.yml` 里的 `name` 和 `client.js` 里的 `id`——这几处必须一致。
 2. **`private: true`** 必须删掉，否则 `npm publish` 直接报错。
 3. **版本号**。每次重新发布都要比上一次大。
 
@@ -311,8 +311,8 @@ cd dsh-wallpapers
 # 1. 推 GitHub
 git init
 git add .
-git commit -m "feat: dsh-wallpapers 首发"
-git remote add origin https://github.com/<you>/dsh-wallpapers.git
+git commit -m "feat: dsh-multi-wallpaper 首发"
+git remote add origin https://github.com/z908796-yazi/dsh-wallpapers.git
 git push -u origin main
 
 # 2. 发 npm（首次需 npm login）
@@ -332,10 +332,10 @@ npm publish --access public
 ## 常见问题
 
 **装完什么都没变**
-刷新一次界面（`Ctrl+R`）；还不行就在插件列表里把 dsh-wallpapers 关掉再打开。标题区开关和输入框控制条是挂在会话页的槽位上的，空白首页可能看不到。
+刷新一次界面（`Ctrl+R`）；还不行就在插件列表里把 dsh-multi-wallpaper 关掉再打开。标题区开关和输入框控制条是挂在会话页的槽位上的，空白首页可能看不到。
 
 **设置里没有「壁纸（Bing）」这一页**
-同上，先刷新；确认插件是启用状态。改名成 `dsh-wallpapers` 之后需要重启 DSH 桌面端才会按新包名加载。
+同上，先刷新；确认插件是启用状态。改名成 `dsh-multi-wallpaper` 之后需要重启 DSH 桌面端才会按新包名加载。
 
 **图片一片空白 / 一直是上次那张**
 pixiv 的图需要 cookie 和代理，见上文「pixiv 登录态」；Bing、国家地理、Safebooru 不需要。也可能是缓存里回放的是老图，删掉 `bing-wallpaper-cache` 再刷新。

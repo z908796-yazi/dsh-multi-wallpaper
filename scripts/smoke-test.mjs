@@ -1,4 +1,4 @@
-﻿// 冒烟测试：不需要 DSH 运行时，直接跑宿主端路由 + 客户端模块注册
+// 冒烟测试：不需要 DSH 运行时，直接跑宿主端路由 + 客户端模块注册
 // 用法：node scripts/smoke-test.mjs
 import fs from 'node:fs'
 import os from 'node:os'
@@ -109,7 +109,7 @@ globalThis.Image = class { set src(_v) {} }
 await import(new URL('../client.js', import.meta.url).href)
 const def = globalThis.__client
 ok(!!def && typeof def.factory === 'function', 'client.js 向 loader 注册了模块')
-ok(def.id === 'dsh-wallpapers', 'client 模块 id 与包名一致（实际 ' + def.id + '）')
+ok(def.id === 'dsh-multi-wallpaper', 'client 模块 id 与包名一致（实际 ' + def.id + '）')
 
 const React = { createElement: (t, p, ...c) => ({ t, p, c }) }
 const clientMod = def.factory((name) => (name === 'react' ? React : {}))
