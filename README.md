@@ -1,5 +1,7 @@
 # dsh-multi-wallpaper
 
+> Coding for DSH Flash
+
 用 DSH 自己写的壁纸插件，主要功能是把聊天背景换成壁纸。自带多个壁纸源，一个下拉框就能换：
 
 ![壁纸源](docs/images/sources.png)

@@ -2,6 +2,12 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [1.1.15] - 2026-12-04
+
+### 新增
+
+- **副标题 `Coding for DSH Flash`**：加在插件简介开头（`locale/*.json`）、`package.json` 描述末尾和 README 标题下方，插件列表、npm 页面和市场卡片都能看到。
+
 ## [1.1.14] - 2026-12-04
 
 ### 变更
