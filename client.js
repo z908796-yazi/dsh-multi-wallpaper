@@ -183,6 +183,20 @@ window.__ModuleLoader__.load({
       // 建好两层图（旧图淡出、新图淡入共用这两层），并把渐变时长写进 CSS 变量
       ensureLayers()
       applyAnimCss()
+      // 刷新页面后先用上一次那张顶上（本地有缓存，基本立刻出来），
+      // 否则刚打开的前几秒没有壁纸，点「只看图」会撞到「还没加载好」。
+      const last = readLastBg()
+      if (last && last.u && bgLayers.length) {
+        bgLayers[0].style.backgroundImage = 'url("' + last.u + '")'
+        bgLayers[0].classList.add('bw-on')
+        bgActive = 0
+        lastBgUrl = last.u
+        lastBgPortrait = last.w && last.h ? last.w < last.h : null
+        bgNatW = last.w || 0
+        bgNatH = last.h || 0
+        tuneSize()
+        applyZoom()
+      }
     }
     let lastBgUrl = ''
     let lastBgPortrait = null
@@ -454,8 +468,10 @@ window.__ModuleLoader__.load({
     }
     function enterFish() {
       if (!document.body) return
-      // 壁纸还没加载好时不要切黑屏
-      const hasImg = bgEl && bgEl.style.backgroundImage && bgEl.style.backgroundImage !== 'none'
+      // 壁纸还没加载好时不要切黑屏。图片现在画在两层 .bw-layer 里，
+      // 不能再看 bgEl 自己的 backgroundImage（那一直是空的），否则永远判定「没加载好」。
+      const layerOn = bgLayers.some((el) => /(^|\s)bw-on(\s|$)/.test(String((el && el.className) || '')))
+      const hasImg = layerOn || (bgEl && bgEl.style.backgroundImage && bgEl.style.backgroundImage !== 'none')
       if (!hasImg) {
         try { window.alert('壁纸还没加载好，稍等一下再点「只看图」') } catch {}
         return
