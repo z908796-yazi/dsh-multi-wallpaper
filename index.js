@@ -755,6 +755,31 @@ function hasExpTag(tags) {
   return false
 }
 
+// 推广/广告图过滤：画师发在 pixiv 上的 BOOTH 促销、约稿招募、本子发售通知都算这一类，
+// 当壁纸很难看，直接在选图阶段丢掉（标题和标签各查一遍，因为搜索接口给的标签不全）。
+const PROMO_WORDS = [
+  'booth', 'fanbox', 'fanza', 'dlsite', 'dl site', 'skeb', 'commission', 'patreon',
+  '広告', '宣伝', '告知', '販売', '販売中', '受注', '再販', '頒布', 'お品書き',
+  'セール', 'クーポン', '%off', '割引', 'キャンペーン', '新作配信', '配信中', '無料公開',
+  '素材', 'ブラシ', 'テクスチャ',
+]
+function promoHit(text) {
+  const s = String(text || '').toLowerCase()
+  if (!s) return false
+  for (const w of PROMO_WORDS) if (s.indexOf(w) >= 0) return true
+  return false
+}
+function isPromoWork(it) {
+  if (!it) return false
+  if (promoHit(it.title)) return true
+  const tags = Array.isArray(it.tags) ? it.tags : []
+  for (const t of tags) {
+    const s = typeof t === 'string' ? t : (t && (t.tag || t.translate_name)) || ''
+    if (promoHit(s)) return true
+  }
+  return false
+}
+
 async function getPixivItems(s) {
   const cfg = loadPixivConfig()
   const proxy = { host: cfg.proxyHost, port: cfg.proxyPort }
@@ -781,6 +806,7 @@ async function getPixivItems(s) {
       } else {
         if (it.xRestrict !== 0 || hasExpTag(it.tags)) continue
       }
+      if (isPromoWork(it)) continue // 广告 / 促销 / 约稿招募不参与壁纸轮换
       all.push(it)
       if (it.width >= it.height * 1.05) land.push(it)
     }
@@ -820,7 +846,7 @@ async function getPixivRanking(s) {
   let json
   try { json = JSON.parse(resp.body.toString('utf8')) } catch (e) { throw new Error('pixiv rank 返回非 JSON') }
   const arr = (json.contents || []).filter(Boolean)
-  const safe = arr.filter((it) => !(it.illust_content_type && it.illust_content_type.sexual))
+  const safe = arr.filter((it) => !(it.illust_content_type && it.illust_content_type.sexual) && !isPromoWork(it))
   const land = safe.filter((it) => it.width >= it.height * 1.05)
   const others = safe.filter((x) => !(x.width >= x.height * 1.05))
   const seed = daySeed()
