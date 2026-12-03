@@ -1,0 +1,17 @@
+node_modules/
+
+# 打包/调试残留
+*.bak
+*.bak-*
+*.log
+*.tmp
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地私密配置：cookie、自定义来源，绝对不要提交
+bing-wallpaper-pixiv.json
+pixiv_cookie.json
+bing-wallpaper-sources.json

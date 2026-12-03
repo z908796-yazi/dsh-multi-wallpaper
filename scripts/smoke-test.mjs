@@ -1,0 +1,151 @@
+// 冒烟测试：不需要 DSH 运行时，直接跑宿主端路由 + 客户端模块注册
+// 用法：node scripts/smoke-test.mjs
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+let fails = 0
+const ok = (cond, msg) => {
+  console.log((cond ? '  ✓ ' : '  ✗ ') + msg)
+  if (!cond) fails++
+}
+
+// ---------------------------------------------------------------- 宿主端
+console.log('[1] 宿主端 index.js')
+
+// 本机可能已有自定义来源，先挪开，保证「内置 17 个」这个断言是确定的
+const extraFile = path.join(os.homedir(), '.dsh', 'bing-wallpaper-sources.json')
+const hadExtra = fs.existsSync(extraFile)
+const backup = hadExtra ? fs.readFileSync(extraFile) : null
+if (hadExtra) fs.rmSync(extraFile, { force: true })
+
+const loadHost = async (bust) => {
+  const mod = await import(new URL('../index.js' + (bust || ''), import.meta.url).href)
+  let route = null
+  const inner = { webServer: { register: (o) => { route = o; return () => {} } }, effect: (fn) => fn() }
+  mod.apply({ inject: (deps, fn) => fn(inner) }, { pixivCookie: 'C:/nonexistent-cookie.json' })
+  const call = (p) => new Promise((resolve) => {
+    const res = { writeHead() {}, end(b) { resolve(b) } }
+    route.handler({ url: p, method: 'GET', headers: {} }, res)
+  })
+  return { mod, route, call }
+}
+
+try {
+  const { mod, route, call } = await loadHost()
+  ok(typeof mod.apply === 'function', 'apply 是函数')
+  ok(!!route && route.path === '/bing-wallpaper', '注册了 /bing-wallpaper 前缀路由')
+
+  const builtin = JSON.parse(await call('/bing-wallpaper/sources'))
+  ok(builtin.ok === true, 'sources 返回 ok')
+  ok(builtin.sources.length === 17, '内置来源 17 个（实际 ' + builtin.sources.length + '）')
+  ok(builtin.default === 'bing-recent', '默认源 bing-recent')
+  ok(!builtin.sources.some((s) => /r18/i.test(s.id)), '内置列表不含 R18 来源')
+
+  const notFoundRaw = await call('/bing-wallpaper/nope')
+  ok(String(notFoundRaw).includes('not found'), '未知路径回 404 文案而不是抛错')
+
+  const badImg = JSON.parse(await call('/bing-wallpaper/img?u=' + encodeURIComponent('https://evil.example.com/a.jpg')))
+  ok(badImg.ok === false, '图片代理拒绝非白名单域名')
+  const badWarm = JSON.parse(await call('/bing-wallpaper/warm?u=' + encodeURIComponent('https://evil.example.com/a.jpg')))
+  ok(badWarm.ok === false, '预缓存接口拒绝非白名单域名')
+
+  // 自定义来源：带 BOM 也要能读，非法 kind 要丢掉（换一个模块实例才读得到新文件）
+  fs.mkdirSync(path.dirname(extraFile), { recursive: true })
+  fs.writeFileSync(extraFile, '\uFEFF' + JSON.stringify([
+    { id: 'smoke-tag', label: '冒烟 · 标签', kind: 'pixiv', q: 'テスト' },
+    { id: 'smoke-bad', label: '冒烟 · 非法', kind: 'nope' },
+  ]))
+  const again = await loadHost('?extra=1')
+  const merged = JSON.parse(await again.call('/bing-wallpaper/sources'))
+  ok(merged.sources.length === 18, '自定义来源并入（实际 ' + merged.sources.length + '）')
+  ok(merged.sources.some((s) => s.id === 'smoke-tag'), '合法自定义来源被采用')
+  ok(!merged.sources.some((s) => s.id === 'smoke-bad'), '非法 kind 被丢弃')
+} finally {
+  if (hadExtra) fs.writeFileSync(extraFile, backup)
+  else fs.rmSync(extraFile, { force: true })
+}
+
+// ---------------------------------------------------------------- 客户端
+console.log('[2] 客户端 client.js')
+const el = () => ({
+  id: '', className: '', style: {}, dataset: {}, children: [],
+  setAttribute() {}, appendChild(c) { this.children.push(c) }, remove() {},
+  addEventListener() {}, removeEventListener() {},
+  classList: { toggle() {}, add() {}, remove() {} },
+})
+const styleEls = []
+const stored = {}
+globalThis.window = {
+  __ModuleLoader__: { load(def) { globalThis.__client = def } },
+  localStorage: {
+    getItem: (k) => (k in stored ? stored[k] : null),
+    setItem: (k, v) => { stored[k] = String(v) },
+    removeItem: (k) => { delete stored[k] },
+  },
+  addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
+  setTimeout, clearTimeout, console,
+}
+globalThis.localStorage = globalThis.window.localStorage
+globalThis.document = {
+  documentElement: { classList: { toggle() {}, add() {}, remove() {} } },
+  head: { appendChild(e) { styleEls.push(e) } },
+  body: { appendChild() {}, insertBefore() {}, firstChild: null, children: [], classList: { toggle() {}, add() {}, remove() {} } },
+  getElementById: () => null,
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  createElement: () => el(),
+  addEventListener() {}, removeEventListener() {},
+}
+globalThis.Image = class { set src(_v) {} }
+
+await import(new URL('../client.js', import.meta.url).href)
+const def = globalThis.__client
+ok(!!def && typeof def.factory === 'function', 'client.js 向 loader 注册了模块')
+ok(def.id === 'dsh-wallpapers', 'client 模块 id 与包名一致（实际 ' + def.id + '）')
+
+const React = { createElement: (t, p, ...c) => ({ t, p, c }) }
+const clientMod = def.factory((name) => (name === 'react' ? React : {}))
+ok(typeof clientMod.apply === 'function', 'factory 返回 apply')
+
+const registered = []
+const ctx = {
+  effect: (fn) => fn(),
+  slots: { inject: (name, fn) => fn(), register: (opts) => { registered.push(opts); return () => {} } },
+}
+let applyErr = null
+try { clientMod.apply(ctx) } catch (e) { applyErr = e }
+ok(!applyErr, 'apply() 不抛错' + (applyErr ? '：' + applyErr.message : ''))
+ok(styleEls.length > 0, '注入了 <style> 样式表')
+ok(styleEls.some((s) => String(s.textContent || '').includes('--bw-veil')), '样式里带 --bw-veil 遮罩变量')
+const names = registered.map((r) => r.name)
+ok(names.includes('conversation.header.leading'), '注册标题区「界面变淡」开关')
+ok(names.includes('conversation.composer.dock'), '注册输入框控制条')
+ok(names.includes('settings.section'), '注册设置页滑条')
+
+const tune = globalThis.window.bwTune({ dark: 0.4, veil: 0.05 })
+ok(tune && tune.dark === 0.4 && tune.veil === 0.05, 'bwTune() 能改参数')
+ok(styleEls.some((s) => String(s.textContent || '').includes('rgba(9,12,18,0.40)')), '改完参数后样式重新生成')
+const clamped = globalThis.window.bwTune({ dark: 0.2, darkFade: 0.9 })
+ok(clamped.darkFade <= clamped.dark, '变淡档被夹到不超过常态（' + clamped.darkFade + ' <= ' + clamped.dark + '）')
+const reset = globalThis.window.bwTune({ reset: 1 })
+ok(reset.dark === 0.52 && reset.veil === 0.14, 'reset 回到默认值')
+
+const cssAll = styleEls.map((s) => String(s.textContent || '')).join('\n')
+ok(cssAll.includes('.bw-layer') && cssAll.includes('--bw-fade-ms:600ms'), '样式里带双层背景 + 渐变时长变量')
+const anim = globalThis.window.bwAnim({ fadeMs: 0, preload: 5 })
+ok(anim && anim.fadeMs === 0 && anim.preload === 5, 'bwAnim() 能改动画/预缓存参数')
+const animReset = globalThis.window.bwAnim({ reset: 1 })
+ok(animReset.fadeMs === 600 && animReset.preload === 3, '动画参数 reset 回默认值（' + animReset.fadeMs + '/' + animReset.preload + '）')
+
+const auto = globalThis.window.bwAuto({ minutes: 5 })
+ok(auto && auto.minutes === 5, 'bwAuto() 能设定时切换间隔')
+const autoBig = globalThis.window.bwAuto({ minutes: 99999 })
+ok(autoBig.minutes === 1440, '自动切换间隔被夹到上限（' + autoBig.minutes + ' 分钟）')
+const autoReset = globalThis.window.bwAuto({ reset: 1 })
+ok(autoReset.minutes === 0, '自动切换 reset 回关闭')
+
+// ---------------------------------------------------------------- 汇总
+console.log(fails === 0 ? '\n全部通过' : '\n失败 ' + fails + ' 项')
+process.exit(fails === 0 ? 0 : 1)
