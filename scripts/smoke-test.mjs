@@ -154,6 +154,8 @@ ok(cssAll.includes('background-size:cover') && !cssAll.includes('background-size
 const animMax = globalThis.window.bwAnim({ fadeMs: 9999 })
 ok(animMax.fadeMs === 3000, '渐变时长上限 3000ms（实际 ' + animMax.fadeMs + '）')
 globalThis.window.bwAnim({ reset: 1 })
+ok(cssAll.includes('#root{transition:opacity') && cssAll.includes('html.bw-fish #root{opacity:0!important') && cssAll.includes('html.bw-fish #bing-wallpaper-scrim{opacity:0!important;}'), '只看图进出走透明度渐变（不再直接 display:none 硬切）')
+ok(!cssAll.includes('html.bw-fish body > *:not(#bing-wallpaper-bg):not(#bing-wallpaper-scrim):not(#bw-fish-restore){display:none'), '只看图不再整屏硬藏')
 
 const auto = globalThis.window.bwAuto({ minutes: 5 })
 ok(auto && auto.minutes === 5, 'bwAuto() 能设定时切换间隔')

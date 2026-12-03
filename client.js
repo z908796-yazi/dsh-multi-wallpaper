@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
       '#bing-wallpaper-bg .bw-edge{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;background-position:center center;background-size:cover;background-repeat:no-repeat;filter:blur(28px) brightness(0.42) saturate(1.25);transform:scale(1.18);opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);pointer-events:none;}',
       '#bing-wallpaper-bg .bw-edge.bw-on{opacity:1;}',
       // 遮罩浓度改成变量：默认态只压一点点（壁纸仍是照片的样子），「界面变淡」时几乎不压
-      '#bing-wallpaper-scrim{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:rgba(0,0,0,var(--bw-veil,0.14));}',
+      '#bing-wallpaper-scrim{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:rgba(0,0,0,var(--bw-veil,0.14));transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);}',
       // 「界面变淡」开关切换时，整屏亮度跟着渐变，而不是啪一下换掉：
       // 这几个自定义属性先注册成 <color>/<number> 才能插值；只有点开关的那 600ms 才给 body 挂
       // transition（html.bw-ui-anim），设置面板里拖滑条不经过这个 class，仍然是实时跟手的。
@@ -31,8 +31,11 @@ window.__ModuleLoader__.load({
       '#bw-fish-restore{position:fixed;right:16px;bottom:16px;z-index:2147483647;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(10,12,18,0.42);color:#fff;font-size:12px;line-height:28px;cursor:pointer;opacity:0.18;transition:opacity .2s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}',
       '#bw-fish-restore:hover{opacity:1;}',
       'html.bw-fish,html.bw-fish body{background:#05070c!important;}',
-      'html.bw-fish body > *:not(#bing-wallpaper-bg):not(#bing-wallpaper-scrim):not(#bw-fish-restore){display:none!important;}',
-      'html.bw-fish #bing-wallpaper-scrim{display:none!important;}',
+      // 只看图：主界面（#root）用透明度渐变进出，不再 display:none 硬切；其余浮层直接隐藏
+      '#root{transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);}',
+      'html.bw-fish #root{opacity:0!important;pointer-events:none!important;}',
+      'html.bw-fish body > *:not(#root):not(#bing-wallpaper-bg):not(#bing-wallpaper-scrim):not(#bw-fish-restore){display:none!important;}',
+      'html.bw-fish #bing-wallpaper-scrim{opacity:0!important;}',
       'html.bw-fish #bing-wallpaper-bg{z-index:0!important;}',
       '#bw-zoom-hint{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:2147483647;padding:6px 12px;border-radius:999px;background:rgba(16,20,30,0.86);color:#e8eaf0;font-size:12px;line-height:18px;pointer-events:none;display:none;box-shadow:0 2px 10px rgba(0,0,0,0.35);}',
       '#bw-ui-fade{position:fixed;top:50%;right:14px;transform:translateY(-50%);z-index:2147483646;}',
@@ -440,8 +443,23 @@ window.__ModuleLoader__.load({
       bgActive = next // 先认领，连续快速切换时两层轮流用，不会撞到同一层
       const nextEl = bgLayers[next]
       const prevEl = bgLayers[next === 0 ? 1 : 0]
-      // 连点太快时这层可能上一轮还没淡完，先把它藏回去，保证下面始终有一张不透明的旧图垫底
-      if (/(^|\s)bw-on(\s|$)/.test(String(nextEl.className || ''))) nextEl.classList.remove('bw-on')
+      // 这层可能正在淡入/淡出（快速连点时上一轮还没收尾）：先把它瞬间归零。
+      // 否则下面 add('bw-on') 是从 0.9x 往 1 拉，看起来就是「啪」地换了、完全没有渐变。
+      // 旧图那层则瞬间钉回不透明，给新图垫底，稳定交叉淡化。
+      const snapTo = (el, on) => {
+        if (!el || !el.style || !el.classList) return
+        const keep = el.style.transitionDuration
+        el.style.transitionDuration = '0ms'
+        el.classList.remove('bw-on')
+        if (typeof el.offsetWidth === 'number') void el.offsetWidth
+        if (on) {
+          el.classList.add('bw-on')
+          if (typeof el.offsetWidth === 'number') void el.offsetWidth
+        }
+        el.style.transitionDuration = keep
+      }
+      if (prevEl) snapTo(prevEl, true)
+      snapTo(nextEl, false)
       nextEl.style.backgroundImage = 'url("' + url + '")'
       setLayerSize(nextEl, { url, w: w || bgNatW, h: h || bgNatH, zoom: readZoom(url) })
       nextEl.style.zIndex = '2'
