@@ -1,6 +1,12 @@
-# 更新日志
+﻿# 更新日志
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+
+## [1.1.12] - 2026-12-04
+
+### 调整
+
+- **切换壁纸太快了/太慢了都归到 350ms**：点「上一张/下一张」后 350ms 内淡完（之前默认 600ms，把滑条拉到 1500 时要 1.5 秒才换完，看起来像卡住）。「渐变时长」滑条仍然可用（0–3000ms），存储键升到 ing-wallpaper-anim-v2，旧版本保存的 1500ms 不再沿用，升级后直接是 350ms。
 
 ## [1.1.11] - 2026-12-04
 
@@ -132,3 +138,4 @@
 [1.1.1]: https://github.com/z908796-yazi/dsh-wallpapers/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/z908796-yazi/dsh-wallpapers/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/z908796-yazi/dsh-wallpapers/releases/tag/v1.0.0
+

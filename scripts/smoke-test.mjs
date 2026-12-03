@@ -1,4 +1,4 @@
-// 冒烟测试：不需要 DSH 运行时，直接跑宿主端路由 + 客户端模块注册
+﻿// 冒烟测试：不需要 DSH 运行时，直接跑宿主端路由 + 客户端模块注册
 // 用法：node scripts/smoke-test.mjs
 import fs from 'node:fs'
 import os from 'node:os'
@@ -139,13 +139,13 @@ const reset = globalThis.window.bwTune({ reset: 1 })
 ok(reset.dark === 0.52 && reset.veil === 0.14, 'reset 回到默认值')
 
 const cssAll = styleEls.map((s) => String(s.textContent || '')).join('\n')
-ok(cssAll.includes('.bw-layer') && cssAll.includes('--bw-fade-ms:600ms'), '样式里带双层背景 + 渐变时长变量')
+ok(cssAll.includes('.bw-layer') && cssAll.includes('--bw-fade-ms:350ms'), '样式里带双层背景 + 渐变时长变量')
 ok(cssAll.includes('@property --bw-s-base') && cssAll.includes('html.bw-ui-anim body'), '样式里带界面变淡的亮度渐变（@property + bw-ui-anim）')
 ok(cssAll.includes('--bw-ui-fade-ms:600ms'), '开关切换渐变时长 600ms')
 const anim = globalThis.window.bwAnim({ fadeMs: 0, preload: 5 })
 ok(anim && anim.fadeMs === 0 && anim.preload === 5, 'bwAnim() 能改动画/预缓存参数')
 const animReset = globalThis.window.bwAnim({ reset: 1 })
-ok(animReset.fadeMs === 600 && animReset.preload === 3, '动画参数 reset 回默认值（' + animReset.fadeMs + '/' + animReset.preload + '）')
+ok(animReset.fadeMs === 350 && animReset.preload === 3, '动画参数 reset 回默认值（' + animReset.fadeMs + '/' + animReset.preload + '）')
 ok(animReset.edge === true, '边缘填充默认开启')
 const edgeOff = globalThis.window.bwAnim({ edge: false })
 ok(edgeOff.edge === false, 'bwAnim({ edge: false }) 能关掉边缘填充')
@@ -167,3 +167,4 @@ ok(autoReset.minutes === 0, '自动切换 reset 回关闭')
 // ---------------------------------------------------------------- 汇总
 console.log(fails === 0 ? '\n全部通过' : '\n失败 ' + fails + ' 项')
 process.exit(fails === 0 ? 0 : 1)
+

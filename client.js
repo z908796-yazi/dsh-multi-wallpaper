@@ -1,4 +1,4 @@
-// dsh-wallpapers — 客户端：全屏背景层 + 对话框附近「源切换 / 上一张 / 下一张 / 了解」按钮 + 信息卡
+﻿// dsh-wallpapers — 客户端：全屏背景层 + 对话框附近「源切换 / 上一张 / 下一张 / 了解」按钮 + 信息卡
 window.__ModuleLoader__.load({
   id: 'dsh-wallpapers',
   factory(require) {
@@ -10,14 +10,14 @@ window.__ModuleLoader__.load({
       // 背景是两层叠着的：新图画在「上面那层」淡入，旧图保持完全不透明垫在下面，淡完再卸掉。
       // 每层的 background-size 用自己那张图的 naturalWidth/Height 现算（见 sizeFor），
       // 切图时旧图层保持原来的尺寸，不会被新图的横竖比例拉扯；--bw-fade-ms 是渐变时长。
-      '#bing-wallpaper-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;overflow:hidden;pointer-events:none;background-color:#07090f;background-position:center center;background-size:cover;background-repeat:no-repeat;--bw-fade-ms:600ms;}',
-      '#bing-wallpaper-bg .bw-layer{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background-position:center center;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);will-change:opacity;}',
+      '#bing-wallpaper-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;overflow:hidden;pointer-events:none;background-color:#07090f;background-position:center center;background-size:cover;background-repeat:no-repeat;--bw-fade-ms:350ms;}',
+      '#bing-wallpaper-bg .bw-layer{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background-position:center center;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity var(--bw-fade-ms,350ms) cubic-bezier(0.4,0,0.2,1);will-change:opacity;}',
       '#bing-wallpaper-bg .bw-layer.bw-on{opacity:1;}',
       // 边缘填充（实验）：同一张图铺满 + 模糊压暗垫在最底下，缩放/竖图留下的两侧不再是死黑
-      '#bing-wallpaper-bg .bw-edge{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;background-position:center center;background-size:cover;background-repeat:no-repeat;filter:blur(28px) brightness(0.42) saturate(1.25);transform:scale(1.18);opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);pointer-events:none;}',
+      '#bing-wallpaper-bg .bw-edge{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;background-position:center center;background-size:cover;background-repeat:no-repeat;filter:blur(28px) brightness(0.42) saturate(1.25);transform:scale(1.18);opacity:0;transition:opacity var(--bw-fade-ms,350ms) cubic-bezier(0.4,0,0.2,1);pointer-events:none;}',
       '#bing-wallpaper-bg .bw-edge.bw-on{opacity:1;}',
       // 遮罩浓度改成变量：默认态只压一点点（壁纸仍是照片的样子），「界面变淡」时几乎不压
-      '#bing-wallpaper-scrim{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:rgba(0,0,0,var(--bw-veil,0.14));transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);}',
+      '#bing-wallpaper-scrim{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:rgba(0,0,0,var(--bw-veil,0.14));transition:opacity var(--bw-fade-ms,350ms) cubic-bezier(0.4,0,0.2,1);}',
       // 「界面变淡」开关切换时，整屏亮度跟着渐变，而不是啪一下换掉：
       // 这几个自定义属性先注册成 <color>/<number> 才能插值；只有点开关的那 600ms 才给 body 挂
       // transition（html.bw-ui-anim），设置面板里拖滑条不经过这个 class，仍然是实时跟手的。
@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
       '#bw-fish-restore:hover{opacity:1;}',
       'html.bw-fish,html.bw-fish body{background:#05070c!important;}',
       // 只看图：主界面（#root）用透明度渐变进出，不再 display:none 硬切；其余浮层直接隐藏
-      '#root{transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);}',
+      '#root{transition:opacity var(--bw-fade-ms,350ms) cubic-bezier(0.4,0,0.2,1);}',
       'html.bw-fish #root{opacity:0!important;pointer-events:none!important;}',
       'html.bw-fish body > *:not(#root):not(#bing-wallpaper-bg):not(#bing-wallpaper-scrim):not(#bw-fish-restore){display:none!important;}',
       'html.bw-fish #bing-wallpaper-scrim{opacity:0!important;}',
@@ -228,8 +228,9 @@ window.__ModuleLoader__.load({
     //   fadeMs ：两张壁纸交叉淡化用多久，0 = 直接切换
     //   preload：切到某个源后，后台提前把后面几张图下载到本地缓存（0 = 不预缓存）
     //   edge   ：实验性边缘填充 —— 缩放后两侧空白用同一张图的模糊版本补色，默认开
-    const KEY_ANIM = 'bing-wallpaper-anim'
-    const ANIM_DEFAULT = { fadeMs: 600, preload: 3, edge: true }
+    const KEY_ANIM = 'bing-wallpaper-anim-v2'
+    // 350ms 是「点一下按钮就能换完」的速度：再慢就开始像卡住。
+    const ANIM_DEFAULT = { fadeMs: 350, preload: 3, edge: true }
     function clampInt(v, min, max, dflt) {
       const n = Math.round(Number(v))
       if (!isFinite(n)) return dflt
