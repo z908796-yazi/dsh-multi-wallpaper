@@ -304,37 +304,68 @@ window.__ModuleLoader__.load({
     let bgActive = 0
     let bgToken = 0
     let bgLoadToken = 0
-    let edgeEl = null
+    let edgeLayers = []
+    let edgeActive = 0
 
-    // 实验性边缘填充：.bw-edge 用同一张图 cover + 模糊，垫在两层下面给空白处补色
+    // 实验性边缘填充：两层 .bw-edge 用同一张图 cover + 模糊，垫在最下面给空白处补色。
+    // 和主图一样交叉淡化 —— 直接换 background-image 没有过渡，切图时会突然一亮。
+    function edgeHasImg(el) {
+      const img = el && el.style && el.style.backgroundImage
+      return !!img && img !== 'none'
+    }
     function applyEdge() {
-      if (!edgeEl) return
+      if (!edgeLayers.length) return
       const on = readAnim().edge
-      const hasImg = edgeEl.style && edgeEl.style.backgroundImage && edgeEl.style.backgroundImage !== 'none'
-      if (on && hasImg) edgeEl.classList.add('bw-on')
-      else edgeEl.classList.remove('bw-on')
+      for (let i = 0; i < edgeLayers.length; i++) {
+        const el = edgeLayers[i]
+        if (!el) continue
+        if (on && i === edgeActive && edgeHasImg(el)) el.classList.add('bw-on')
+        else el.classList.remove('bw-on')
+      }
     }
     function paintEdge(url) {
-      if (!edgeEl || !edgeEl.style) return
+      if (!edgeLayers.length) return
       if (!url) {
-        edgeEl.style.backgroundImage = 'none'
-        edgeEl.classList.remove('bw-on')
+        for (let i = 0; i < edgeLayers.length; i++) {
+          edgeLayers[i].style.backgroundImage = 'none'
+          edgeLayers[i].classList.remove('bw-on')
+        }
         return
       }
-      edgeEl.style.backgroundImage = 'url("' + url + '")'
-      applyEdge()
+      const next = edgeActive === 0 ? 1 : 0
+      const el = edgeLayers[next]
+      if (!el || !el.style) return
+      el.style.backgroundImage = 'url("' + url + '")'
+      // 先让这一层把新图画出来，下一帧再加透明度，才有东西可过渡
+      if (typeof el.offsetWidth === 'number') void el.offsetWidth
+      edgeActive = next
+      const reveal = () => {
+        for (let i = 0; i < edgeLayers.length; i++) {
+          if (edgeLayers[i] !== el) edgeLayers[i].classList.remove('bw-on')
+        }
+        if (readAnim().edge) el.classList.add('bw-on')
+      }
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(reveal))
+      } else reveal()
     }
     function ensureEdge() {
       if (!bgEl) return
-      if (edgeEl && edgeEl.parentNode === bgEl) return
+      if (edgeLayers.length && edgeLayers.every((n) => n && n.parentNode === bgEl)) return
       const kids = bgEl.children || []
+      const found = []
       for (let i = 0; i < kids.length; i++) {
-        if (kids[i] && /(^|\s)bw-edge(\s|$)/.test(String(kids[i].className || ''))) { edgeEl = kids[i]; break }
+        if (kids[i] && /(^|\s)bw-edge(\s|$)/.test(String(kids[i].className || ''))) found.push(kids[i])
       }
-      if (!edgeEl) {
-        edgeEl = document.createElement('div')
-        edgeEl.className = 'bw-edge'
-        bgEl.appendChild(edgeEl)
+      while (found.length < 2) {
+        const d = document.createElement('div')
+        d.className = 'bw-edge'
+        bgEl.appendChild(d)
+        found.push(d)
+      }
+      edgeLayers = found.slice(0, 2)
+      for (let i = 0; i < edgeLayers.length; i++) {
+        if (/(^|\s)bw-on(\s|$)/.test(String(edgeLayers[i].className || ''))) edgeActive = i
       }
     }
     function ensureLayers() {
