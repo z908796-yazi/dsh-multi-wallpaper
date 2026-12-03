@@ -16,10 +16,6 @@
 
 > PS：无 IT 知识的学生自己用 DSH 搓出来的，如有问题请谅解。
 
-> 插件市场简介（可整段复制）
->
-> 给 DSH 换成会呼吸的壁纸背景。内置 17 个壁纸来源：Bing 每日图、pixiv 标签与排行榜、Safebooru、中国国家地理、国家地理每日一图；支持自己加来源。壁纸层带「界面变淡」开关和三档透光率滑条，字清楚和壁纸好看可以自己平衡；还能按 1 分钟到 1 小时定时自动换下一张。另有只看图模式（Esc 恢复）、滚轮缩放、原图查看。图片走本地缓存，断网也能继续显示上次那张；切换带交叉渐变，还能预缓存后面几张。
-
 ---
 
 ## 功能
@@ -94,7 +90,7 @@ DSH 桌面端重启，或界面里 `Ctrl+R`。
 | `pixiv-rank-day` | pixiv · 每日最佳 | 排行榜 daily（过滤 R18 内容） |
 | `pixiv-rank-week` | pixiv · 每周最佳 | 排行榜 weekly（过滤 R18 内容） |
 
-⭐ 是推荐给第一次用的人的上手五个。R18 来源不随包发布，需要的话按下面「加自己的来源」写一条 `{"kind":"pixiv","q":"... R-18","r18":true}` 即可。
+⭐ 是推荐给第一次用的人的上手五个。内置源不含 R18。
 
 ### 每种来源怎么取图
 
@@ -145,7 +141,6 @@ Windows 上就是 `C:\Users\<你>\.dsh\bing-wallpaper-sources.json`。**最简�
 | --- | --- |
 | pixiv 标签（最常用） | `{ "id": "tag-xxx", "label": "pixiv · 名字", "kind": "pixiv", "q": "日文标签" }` |
 | pixiv 排行榜 | `{ "id": "rank-day", "label": "pixiv · 每日", "kind": "pixiv-rank", "rank": "daily" }`（`weekly` 同理） |
-| pixiv R-18 | `{ "id": "tag-r18", "label": "pixiv · R18", "kind": "pixiv", "q": "标签 R-18", "r18": true }` |
 | Safebooru | `{ "id": "safebooru-4k", "label": "Safebooru · 4K", "kind": "safebooru", "tags": "rating:safe width:>=3840" }` |
 | Bing 每日 | `{ "id": "bing-zh", "label": "Bing · 中文区", "kind": "bing", "idx": 0, "n": 10 }` |
 | 中国国家地理 | `{ "id": "geo-mine", "label": "中国国家地理 · 再来一组", "kind": "dili360", "columns": [6534] }` |

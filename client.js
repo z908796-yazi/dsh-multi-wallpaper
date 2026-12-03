@@ -564,8 +564,6 @@ window.__ModuleLoader__.load({
       { id: 'pixiv-cwu', label: 'pixiv · 鸣潮' },
       { id: 'pixiv-starrail', label: 'pixiv · 崩铁' },
       { id: 'pixiv-naruto', label: 'pixiv · 火影' },
-      { id: 'pixiv-cwu-r18', label: 'pixiv · 鸣潮R18' },
-      { id: 'pixiv-starrail-r18', label: 'pixiv · 崩铁R18' },
     ]
     function readIdx() {
       try { return parseInt(localStorage.getItem('bing-wallpaper-idx') || '0', 10) || 0 } catch { return 0 }
