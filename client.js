@@ -7,10 +7,11 @@ window.__ModuleLoader__.load({
 
     // ---------- 样式（挂载一次；背景层常驻，不随组件卸载删除） ----------
     const CSS_HEAD = [
-      // 背景是两层叠着的：新图先画在下面那层，再把上一层淡出，切换不再"啪"地跳。
-      // --bw-size 由 applyZoom() 统一控制（cover / contain / 手动缩放），--bw-fade-ms 是渐变时长
-      '#bing-wallpaper-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;overflow:hidden;pointer-events:none;background-color:#07090f;background-position:center center;background-size:cover;background-repeat:no-repeat;--bw-size:cover;--bw-fade-ms:600ms;}',
-      '#bing-wallpaper-bg .bw-layer{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background-position:center center;background-size:var(--bw-size,cover);background-repeat:no-repeat;opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);will-change:opacity;}',
+      // 背景是两层叠着的：新图画在「上面那层」淡入，旧图保持完全不透明垫在下面，淡完再卸掉。
+      // 每层的 background-size 用自己那张图的 naturalWidth/Height 现算（见 sizeFor），
+      // 切图时旧图层保持原来的尺寸，不会被新图的横竖比例拉扯；--bw-fade-ms 是渐变时长。
+      '#bing-wallpaper-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;overflow:hidden;pointer-events:none;background-color:#07090f;background-position:center center;background-size:cover;background-repeat:no-repeat;--bw-fade-ms:600ms;}',
+      '#bing-wallpaper-bg .bw-layer{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;background-position:center center;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);will-change:opacity;}',
       '#bing-wallpaper-bg .bw-layer.bw-on{opacity:1;}',
       // 边缘填充（实验）：同一张图铺满 + 模糊压暗垫在最底下，缩放/竖图留下的两侧不再是死黑
       '#bing-wallpaper-bg .bw-edge{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;background-position:center center;background-size:cover;background-repeat:no-repeat;filter:blur(28px) brightness(0.42) saturate(1.25);transform:scale(1.18);opacity:0;transition:opacity var(--bw-fade-ms,600ms) cubic-bezier(0.4,0,0.2,1);pointer-events:none;}',
@@ -193,22 +194,23 @@ window.__ModuleLoader__.load({
       // 遮罩排在背景层后面，保证盖在背景上
       if (bgEl.parentNode !== document.body) document.body.insertBefore(bgEl, document.body.firstChild)
       document.body.insertBefore(scrimEl, bgEl.nextSibling)
-      // 建好两层图（旧图淡出、新图淡入共用这两层），并把渐变时长写进 CSS 变量
+      // 建好两层图（旧图垫底、新图淡入共用这两层），并把渐变时长写进 CSS
       ensureLayers()
       applyAnimCss()
       // 刷新页面后先用上一次那张顶上（本地有缓存，基本立刻出来），
       // 否则刚打开的前几秒没有壁纸，点「只看图」会撞到「还没加载好」。
       const last = readLastBg()
       if (last && last.u && bgLayers.length) {
-        bgLayers[0].style.backgroundImage = 'url("' + last.u + '")'
-        bgLayers[0].classList.add('bw-on')
+        const el = bgLayers[0]
+        el.style.backgroundImage = 'url("' + last.u + '")'
         bgActive = 0
         lastBgUrl = last.u
         lastBgPortrait = last.w && last.h ? last.w < last.h : null
         bgNatW = last.w || 0
         bgNatH = last.h || 0
-        tuneSize()
-        applyZoom()
+        // 恢复出来的这张也按自己的比例先算好尺寸再显示，避免拿错比例闪一下
+        setLayerSize(el, { url: last.u, w: bgNatW, h: bgNatH, zoom: readZoom(last.u) })
+        el.classList.add('bw-on')
         paintEdge(last.u)
       }
     }
@@ -234,7 +236,7 @@ window.__ModuleLoader__.load({
       let raw = {}
       try { raw = JSON.parse(localStorage.getItem(KEY_ANIM) || '{}') || {} } catch {}
       return {
-        fadeMs: clampInt(raw.fadeMs, 0, 2000, ANIM_DEFAULT.fadeMs),
+        fadeMs: clampInt(raw.fadeMs, 0, 3000, ANIM_DEFAULT.fadeMs),
         preload: clampInt(raw.preload, 0, 8, ANIM_DEFAULT.preload),
         edge: !(raw.edge === 0 || raw.edge === false),
       }
@@ -255,7 +257,13 @@ window.__ModuleLoader__.load({
     function applyAnimCss() {
       if (!bgEl || !bgEl.style) return
       const a = readAnim()
-      if (typeof bgEl.style.setProperty === 'function') bgEl.style.setProperty('--bw-fade-ms', a.fadeMs + 'ms')
+      const ms = a.fadeMs + 'ms'
+      if (typeof bgEl.style.setProperty === 'function') bgEl.style.setProperty('--bw-fade-ms', ms)
+      // 同时把时长钉在两层图的内联样式上：万一页面里的旧样式表把 transition 写死了，
+      // 内联的 transition-duration 仍然会覆盖它，滑条改完立刻生效。
+      for (let i = 0; i < bgLayers.length; i++) {
+        if (bgLayers[i] && bgLayers[i].style) bgLayers[i].style.transitionDuration = ms
+      }
       applyEdge()
     }
     // 控制台：bwAnim({ fadeMs: 0 }) / bwAnim({ preload: 6 }) / bwAnim({ reset: 1 }) / bwAnim()
@@ -407,23 +415,54 @@ window.__ModuleLoader__.load({
         }
       }
     }
-    function swapTo(url) {
+    // 每层各记各的图/尺寸：切图只给新图层重算 background-size，
+    // 旧图层保持它自己的像素尺寸，横图换竖图时不会在渐变那几十帧里被拉扯变形。
+    const layerInfo = new WeakMap()
+    function sizeFor(info) {
+      if (!info || !(info.w > 0) || !(info.h > 0)) return 'cover'
+      const vw = window.innerWidth || 1
+      const vh = window.innerHeight || 1
+      // 基准和以前一样：横图 cover 铺满、竖图 contain 完整显示；缩放系数再乘上去
+      const fit = info.w < info.h ? Math.min(vw / info.w, vh / info.h) : Math.max(vw / info.w, vh / info.h)
+      const s = fit * (info.zoom || 1)
+      return Math.max(1, Math.ceil(info.w * s)) + 'px ' + Math.max(1, Math.ceil(info.h * s)) + 'px'
+    }
+    function setLayerSize(el, info) {
+      if (!el || !el.style) return
+      layerInfo.set(el, info)
+      el.style.backgroundSize = sizeFor(info)
+    }
+    function swapTo(url, w, h) {
       if (!bgEl) return
       if (!bgLayers.length) { bgEl.style.backgroundImage = 'url("' + url + '")'; paintEdge(url); return }
       const token = ++bgToken
       const next = bgActive === 0 ? 1 : 0
       bgActive = next // 先认领，连续快速切换时两层轮流用，不会撞到同一层
       const nextEl = bgLayers[next]
+      const prevEl = bgLayers[next === 0 ? 1 : 0]
+      // 连点太快时这层可能上一轮还没淡完，先把它藏回去，保证下面始终有一张不透明的旧图垫底
+      if (/(^|\s)bw-on(\s|$)/.test(String(nextEl.className || ''))) nextEl.classList.remove('bw-on')
       nextEl.style.backgroundImage = 'url("' + url + '")'
+      setLayerSize(nextEl, { url, w: w || bgNatW, h: h || bgNatH, zoom: readZoom(url) })
+      nextEl.style.zIndex = '2'
+      if (prevEl) prevEl.style.zIndex = '1'
       paintEdge(url)
       // 让浏览器先按新图把这一层画出来，再改透明度，渐变才有东西可以过渡
       if (typeof nextEl.offsetWidth === 'number') void nextEl.offsetWidth
+      const fadeMs = readAnim().fadeMs
       const reveal = () => {
-        if (token !== bgToken) return // 已经有更新的图在路上，交给她收尾
+        if (token !== bgToken) return // 已经有更新的图在路上，交给它收尾
+        // 时长直接写内联，页面里就算有旧样式表把 transition 钉成固定值也不影响
         for (let i = 0; i < bgLayers.length; i++) {
-          if (bgLayers[i] !== nextEl) bgLayers[i].classList.remove('bw-on')
+          if (bgLayers[i] && bgLayers[i].style) bgLayers[i].style.transitionDuration = fadeMs + 'ms'
         }
-        nextEl.classList.add('bw-on')
+        nextEl.classList.add('bw-on') // 新图在上面淡入，旧图先保持不透明，整屏是干净的交叉淡化
+        if (prevEl) {
+          // 淡完再把旧图层撤掉；撤的时候它已经被新图完全盖住，所以看不出变化
+          setTimeout(() => {
+            if (token === bgToken) prevEl.classList.remove('bw-on')
+          }, fadeMs + 80)
+        }
       }
       if (typeof window.requestAnimationFrame === 'function') {
         window.requestAnimationFrame(() => window.requestAnimationFrame(reveal))
@@ -443,7 +482,6 @@ window.__ModuleLoader__.load({
       }
       if (url === lastBgUrl) {
         if (lastBgPortrait === null) lastBgPortrait = !!(w && h && w < h)
-        tuneSize()
         zoomValue = readZoom(url)
         applyZoom()
         return
@@ -460,22 +498,15 @@ window.__ModuleLoader__.load({
         bgNatW = pw
         bgNatH = ph
         lastBgUrl = url
-        swapTo(url)
-        tuneSize()
         zoomValue = readZoom(url)
+        swapTo(url, pw, ph)
         applyZoom()
         try { localStorage.setItem(KEY_LAST_BG, JSON.stringify({ u: url, w: pw, h: ph })) } catch {}
       }
       im.onerror = () => {}
       im.src = url
     }
-    // 老逻辑里 backgroundSize 直接写在 bgEl 上；现在由 --bw-size 统一给两层用
-    function tuneSize() {
-      if (!bgEl || !bgEl.style) return
-      const size = lastBgPortrait ? 'contain' : 'cover'
-      if (typeof bgEl.style.setProperty === 'function') bgEl.style.setProperty('--bw-size', size)
-      else bgEl.style.backgroundSize = size
-    }
+    // 尺寸不再共用同一个 --bw-size：见上面的 sizeFor / setLayerSize
 
     // ---------- 手动缩放：点「缩放」后用滚轮调，点「固定」存到当前图 ----------
     let zoomMode = false
@@ -503,17 +534,15 @@ window.__ModuleLoader__.load({
       } catch {}
     }
     function applyZoom() {
-      if (!bgEl || !bgEl.style) return
-      if (!bgNatW || !bgNatH) return
-      const vw = window.innerWidth || 1
-      const vh = window.innerHeight || 1
-      // 基准：横图铺满(cover)，竖图完整(contain)；缩放系数在此基础上乘
-      const fit = lastBgPortrait ? Math.min(vw / bgNatW, vh / bgNatH) : Math.max(vw / bgNatW, vh / bgNatH)
-      const s = fit * zoomValue
-      const size = Math.max(1, Math.ceil(bgNatW * s)) + 'px ' + Math.max(1, Math.ceil(bgNatH * s)) + 'px'
-      // 尺寸写在 CSS 变量上，两层图共用，渐变时不会一层大一层小
-      if (typeof bgEl.style.setProperty === 'function') bgEl.style.setProperty('--bw-size', size)
-      else bgEl.style.backgroundSize = size
+      if (!bgEl || !bgLayers.length) return
+      // 只改「当前这张图」所在的图层；下面垫着淡出的旧图保持原尺寸，不会跟着一起缩放变形
+      for (let i = 0; i < bgLayers.length; i++) {
+        const el = bgLayers[i]
+        const info = layerInfo.get(el)
+        if (!info || info.url !== lastBgUrl) continue
+        info.zoom = zoomValue
+        el.style.backgroundSize = sizeFor(info)
+      }
     }
     let zoomHintEl = null
     function setZoomHint(on) {
@@ -868,7 +897,7 @@ window.__ModuleLoader__.load({
         h('div', { style: { fontSize: '13px', fontWeight: 600, marginBottom: '10px' } }, '切换动画'),
         h(SliderRow, {
           label: '渐变时长', hint: anim.fadeMs ? anim.fadeMs + ' ms' : '关闭（直接切换）',
-          value: anim.fadeMs, min: 0, max: 1500, step: 50,
+          value: anim.fadeMs, min: 0, max: 3000, step: 50,
           onChange: (v) => setAnim({ fadeMs: v }),
         }),
         h(SliderRow, {

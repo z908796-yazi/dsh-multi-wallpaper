@@ -602,6 +602,15 @@ const NATGEO_SECTIONS = ['animals', 'environment', 'history', 'science', 'travel
 const NATGEO_SECTION_LABELS = { animals: '动物', environment: '环境', history: '历史', science: '科学', travel: '旅行', photography: '摄影' }
 const NATGEO_PER_SECTION = 4
 const NATGEO_POTD = 6
+// 选图质量：合集/榜单的「封面」常是拼贴网格、杂志跨页或带字的社交卡，铺成壁纸就是一团小图；
+// 只要单张摄影作品。宁可池子小一点，也别把封面图当壁纸。
+const NATGEO_BAD_ASSET = /(?:^|[_-])(social|cover|og|thumb|banner|promo|logo|placeholder|screenshot|collage|montage|grid)(?:[_-]|\.|$)/i
+const NATGEO_SPREAD = /(?:^|[_-])p\d{2,4}[_-]p\d{2,4}(?:[_-]|\.)/i
+const NATGEO_BAD_TITLE = [
+  /^\d+\s+(striking|spooky|classic|best|most|photos|images|pictures|ways|places|things|of)\b/i,
+  /most compelling|images our editors|photos our editors|pictures of the year|wildlife photographer of the year|photo contest|in pictures|photo story|photo essay/i,
+  /gift a subscription|subscribe|newsletter|quiz/i,
+]
 
 // 栏目页把内容塞在一个 <script> 里的 window['__natgeo__'] JSON，递归找带 img.crps 的卡片
 function parseNatgeoSection(html, section) {
@@ -625,7 +634,10 @@ function parseNatgeoSection(html, section) {
       // 只要本栏目自己的文章：栏目页顶部混着全站热读和广告卡片
       const ownLink = link.indexOf('nationalgeographic.com/' + section + '/') >= 0 && link.indexOf('/article/') >= 0
       const badTitle = /SAVE UP TO|GIFT OPTIONS|SUBSCRIBE|NEWSLETTER|SIGN UP|^Lesson |^Quiz|^Test /i.test(title)
-      if (pick && idm && title.length >= 4 && ownLink && !badTitle && !seen.has(idm[1]) && !/NationalGeographic_|logo|placeholder|_white\./i.test(pick.url)) {
+      const base = pick ? String(pick.url).split('?')[0].split('/').pop() : ''
+      const badAsset = !base || NATGEO_BAD_ASSET.test(base) || NATGEO_SPREAD.test(base) || /_lores/i.test(base)
+      const badStory = NATGEO_BAD_TITLE.some((re) => re.test(title))
+      if (pick && idm && title.length >= 4 && ownLink && !badTitle && !badAsset && !badStory && !seen.has(idm[1]) && !/NationalGeographic_|logo|placeholder|_white\./i.test(pick.url)) {
         seen.add(idm[1])
         out.push({ id: idm[1], title, link, raw: String(pick.url).split('?')[0], section })
       }
@@ -704,9 +716,9 @@ async function getNatgeoItems(s) {
       copyright: '国家地理 · ' + (NATGEO_SECTION_LABELS[section] || (section === 'potd' ? '每日一图' : '精选')),
       link: link || '',
       date: '',
-      url: '/bing-wallpaper/img?u=' + encodeURIComponent(base + '?w=2400'),
-      w: 2400,
-      h: 1350,
+      url: '/bing-wallpaper/img?u=' + encodeURIComponent(base + '?w=2560'),
+      w: 2560,
+      h: 1440,
       intro: '',
     })
     return true

@@ -85,7 +85,7 @@ DSH 桌面端重启，或界面里 `Ctrl+R`。
 | ⭐ `bing-history` | Bing · 历史 | 往前 8 天的每日图 |
 | ⭐ `safebooru-wide` | Safebooru · 横版 | 只取横图：`rating:safe width>=1600 height>=900 score>=10` |
 | ⭐ `geo-cng` | 中国国家地理 | 抓 dili360 三个栏目页 |
-| ⭐ `geo-natgeo` | 国家地理 | 每日一图（Photo of the Day） |
+| ⭐ `geo-natgeo` | 国家地理 | 每日一图 + 六个栏目的单张摄影作品（跳合集/榜单封面） |
 | `pixiv-*` / `tag-*` | pixiv · 标签 | P5R、Re:Zero、春物、NGNL、蕾姆、拉姆、爱蜜莉雅、鸣潮、崩铁、火影 |
 | `pixiv-rank-day` | pixiv · 每日最佳 | 排行榜 daily（过滤 R18 内容） |
 | `pixiv-rank-week` | pixiv · 每周最佳 | 排行榜 weekly（过滤 R18 内容） |
@@ -97,7 +97,7 @@ DSH 桌面端重启，或界面里 `Ctrl+R`。
 - **Bing**：请求 `https://www.bing.com/HPImageArchive.aspx?format=js&idx=<起始偏移>&n=<张数>&mkt=zh-CN`，拿到 `copyright` / `title` / 4K 图地址。`idx=0` 是最近，`idx=7` 是再往前一批。部分图的几十字中文简介是插件里按 OHR slug 预置的，没有就自动隐藏简介行。
 - **Safebooru**：走官方 DAPI（`safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=100`），一次取 100 条，只留 `rating === 'safe'`，并过滤掉 `white_background` / `simple_background` / `transparent_background` 这类「背景是纯色」的图（当壁纸会很丑），再挑横图。
 - **中国国家地理（dili360）**：抓 `https://www.dili360.com/photo/column/<栏目号>.htm` 的卡片，把缩略图地址里的 `.tub.jpg@!rwN` 去掉换成原图。
-- **国家地理**：抓每日一图的 JSON，图片域名 `i.natgeofe.com`。
+- **国家地理**：抓栏目页 JSON 里的 `img.crps`，只要 16:9 单张摄影作品（`i.natgeofe.com/n/<id>/..._16x9.jpg?w=2560`），跳过合集/榜单的拼贴封面（`..._photo_grid_lores`、杂志跨页 `p080_p081`）和带社交卡/封面字样的图；每日一图（Photo of the Day）同样只收单张照片。
 - **pixiv**：两种取法
   - 标签：`https://www.pixiv.net/ajax/search/artworks/<关键词>?s_mode=s_tag_full&type=all&lang=zh`，分页抓，然后把方图地址 `custom-thumb` / `square1200` 换成 `img-master` 原图
   - 排行：`https://www.pixiv.net/ranking.php?mode=daily|weekly&content=illust&format=json`，过滤掉 `sexual` 内容，横图优先
