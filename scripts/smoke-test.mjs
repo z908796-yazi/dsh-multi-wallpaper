@@ -62,6 +62,12 @@ try {
   ok(merged.sources.length === 18, '自定义来源并入（实际 ' + merged.sources.length + '）')
   ok(merged.sources.some((s) => s.id === 'smoke-tag'), '合法自定义来源被采用')
   ok(!merged.sources.some((s) => s.id === 'smoke-bad'), '非法 kind 被丢弃')
+  // 热加载：同一个实例不重启，改完文件再请求一次就该看到新来源
+  const hot1 = JSON.parse(await call('/bing-wallpaper/sources'))
+  ok(hot1.sources.length === 18 && hot1.sources.some((s) => s.id === 'smoke-tag'), '改完 json 不重启即生效（实际 ' + hot1.sources.length + '）')
+  fs.writeFileSync(extraFile, JSON.stringify([{ id: 'smoke-tag2', label: '冒烟 · 热加载', kind: 'pixiv', q: 'テスト2' }]))
+  const hot2 = JSON.parse(await call('/bing-wallpaper/sources'))
+  ok(hot2.sources.length === 18 && hot2.sources.some((s) => s.id === 'smoke-tag2'), '再改一次也立刻读到（实际 ' + hot2.sources.length + '）')
 } finally {
   if (hadExtra) fs.writeFileSync(extraFile, backup)
   else fs.rmSync(extraFile, { force: true })

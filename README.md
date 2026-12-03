@@ -105,7 +105,7 @@ DSH 桌面端重启，或界面里 `Ctrl+R`。
 
 所有图源（含 Bing）都走 `/img`：pixiv 要带 `Referer` 和 cookie 才给图，国家地理、中国国家地理有防盗链，Bing 走代理后也进了本地缓存，断网能回放上次那张。
 
-### 加自己的来源
+### 加一个壁纸源（最简单的办法）
 
 写一个 JSON 数组放到：
 
@@ -113,7 +113,31 @@ DSH 桌面端重启，或界面里 `Ctrl+R`。
 ~/.dsh/bing-wallpaper-sources.json
 ```
 
-Windows 上就是 `C:\Users\<你>\.dsh\bing-wallpaper-sources.json`。写好后重启 DSH（或在插件列表里关掉再打开），下拉框里就会多出来。
+Windows 上就是 `C:\Users\<你>\.dsh\bing-wallpaper-sources.json`。**最简单的方法三步**：
+
+1. 用记事本或 VS Code 打开这个文件（没有就新建一个），里面是一个方括号包起来的数组；
+2. 把下面「一行模板」里对应的一行粘进去（多条之间用英文逗号隔开）；
+3. 保存，然后刷新 DSH 页面（`Ctrl+R`），「源」下拉框里就多出来了。
+
+插件会按文件修改时间自动重读，**改完不用重启 DSH**；真没刷出来的话，在插件列表里把它关掉再打开一次即可。
+
+一行模板（挑一个抄，`id` 换成英文短横线即可）：
+
+```json
+[ { "id": "tag-miku", "label": "pixiv · 初音未来", "kind": "pixiv", "q": "初音ミク" } ]
+```
+
+| 你想要 | 抄这一行（放进数组里） |
+| --- | --- |
+| pixiv 标签（最常用） | `{ "id": "tag-xxx", "label": "pixiv · 名字", "kind": "pixiv", "q": "日文标签" }` |
+| pixiv 排行榜 | `{ "id": "rank-day", "label": "pixiv · 每日", "kind": "pixiv-rank", "rank": "daily" }`（`weekly` 同理） |
+| pixiv R-18 | `{ "id": "tag-r18", "label": "pixiv · R18", "kind": "pixiv", "q": "标签 R-18", "r18": true }` |
+| Safebooru | `{ "id": "safebooru-4k", "label": "Safebooru · 4K", "kind": "safebooru", "tags": "rating:safe width:>=3840" }` |
+| Bing 每日 | `{ "id": "bing-zh", "label": "Bing · 中文区", "kind": "bing", "idx": 0, "n": 10 }` |
+| 中国国家地理 | `{ "id": "geo-mine", "label": "中国国家地理 · 再来一组", "kind": "dili360", "columns": [6534] }` |
+| 国家地理每日一图 | `{ "id": "natgeo-2", "label": "国家地理", "kind": "natgeo" }` |
+
+不想自己动文件也行：直接把「想要 pixiv 的『初音ミク』标签」这种话说给 DSH 助手，让它帮你把这一行加进去。
 
 字段：
 
@@ -250,7 +274,7 @@ bing-wallpaper/
 ├── cordis.patch.yml          # 插件声明
 ├── icon.svg                  # 市场图标
 ├── locale/                   # 文案
-├── scripts/smoke-test.mjs    # 冒烟测试（31 项，不需要 DSH 运行时）
+├── scripts/smoke-test.mjs    # 冒烟测试（33 项，不需要 DSH 运行时）
 └── package.json
 ```
 

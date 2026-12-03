@@ -47,20 +47,26 @@ const DEFAULT_SRC = 'bing-recent'
 const EXTRA_SRC_FILE = path.join(os.homedir(), '.dsh', 'bing-wallpaper-sources.json')
 const SOURCE_KINDS = ['bing', 'safebooru', 'dili360', 'natgeo', 'pixiv', 'pixiv-rank']
 let _extraSources = null
+let _extraKey = null
 // 记事本另存的 JSON 常带 BOM，直接 JSON.parse 会炸，先剥掉
 function parseJsonLoose(raw) {
   return JSON.parse(String(raw).replace(/^\uFEFF/, ''))
 }
+// 按修改时间热加载：改完 json 保存，刷新页面就能在「源」下拉框里看到，不用重启 DSH
 function loadExtraSources() {
-  if (_extraSources) return _extraSources
+  let stat = null
+  try { stat = fs.statSync(EXTRA_SRC_FILE) } catch { _extraSources = []; _extraKey = null; return _extraSources }
+  const key = stat.mtimeMs + ':' + stat.size
+  if (_extraSources && _extraKey === key) return _extraSources
   let raw = null
-  try { raw = fs.readFileSync(EXTRA_SRC_FILE, 'utf8') } catch { _extraSources = []; return _extraSources }
+  try { raw = fs.readFileSync(EXTRA_SRC_FILE, 'utf8') } catch { return _extraSources || [] }
   try {
     const arr = parseJsonLoose(raw)
     _extraSources = (Array.isArray(arr) ? arr : [])
       .filter((s) => s && typeof s.id === 'string' && SOURCE_KINDS.indexOf(s.kind) !== -1)
       .map((s) => Object.assign({}, s, { label: String(s.label || s.id) }))
   } catch { _extraSources = [] }
+  _extraKey = key
   return _extraSources
 }
 function allSources() { return SOURCES.concat(loadExtraSources()) }

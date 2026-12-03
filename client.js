@@ -658,6 +658,43 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // 自动切换的「自定义」档：输入 1–1440 分钟，回车或点「应用」生效
+    function AutoCustom(props) {
+      const cur = props.value
+      const [v, setV] = React.useState(String(cur || 5))
+      React.useEffect(() => { setV(String(cur || 5)) }, [cur])
+      const custom = cur > 0 && AUTO_CHOICES.indexOf(cur) === -1
+      const apply = () => {
+        const n = Math.round(Number(v))
+        if (!Number.isFinite(n) || n <= 0) return
+        props.onApply(clampInt(n, 1, 1440, 5))
+      }
+      return h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' } },
+        h('span', { style: { color: custom ? '#cfe1ff' : '#9aa1ad' } }, '自定义'),
+        h('input', {
+          type: 'number', min: 1, max: 1440, step: 1, value: v,
+          onChange: (e) => setV(e.target.value),
+          onKeyDown: (e) => { if (e.key === 'Enter') apply() },
+          title: '1–1440 分钟，回车或点「应用」生效',
+          style: {
+            width: '62px', boxSizing: 'border-box', padding: '2px 6px',
+            border: '1px solid ' + (custom ? '#6ea8ff' : 'rgba(255,255,255,0.16)'),
+            background: custom ? 'rgba(110,168,255,0.12)' : 'transparent',
+            color: '#e6e8ec', borderRadius: '6px', fontFamily: 'inherit', fontSize: '12px',
+          },
+        }),
+        h('span', { style: { color: '#9aa1ad' } }, '分钟'),
+        h('button', {
+          type: 'button', onClick: apply,
+          style: {
+            border: '1px solid rgba(255,255,255,0.16)', background: 'transparent',
+            color: '#c8ccd4', borderRadius: '999px', padding: '2px 10px', cursor: 'pointer',
+            fontFamily: 'inherit', fontSize: '11px', lineHeight: '16px',
+          },
+        }, '应用'),
+        custom ? h('span', { style: { color: '#6ea8ff', fontSize: '11px' } }, '当前生效') : null)
+    }
+
     // 输入框浮层和设置页共用：读参数，并跟随另一处的改动自动刷新
     function useTune() {
       const [t, setT] = React.useState(readTune)
@@ -743,6 +780,7 @@ window.__ModuleLoader__.load({
             }, m ? (m >= 60 ? '1 小时' : m + ' 分') : '关闭')
           })
         ),
+        h(AutoCustom, { value: au.minutes, onApply: (m) => setAuto({ minutes: m }) }),
         h('div', { style: { color: '#9aa1ad' } }, autoHint(au.minutes))
       )
     }
