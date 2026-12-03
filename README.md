@@ -1,6 +1,20 @@
 # dsh-wallpapers
 
-给 DeepSeek Harness（DSH）换壁纸：Bing 每日图、pixiv、Safebooru、国家地理，全都塞进聊天窗口背后，界面半透明、字还看得清。
+用 DSH 自己写的壁纸插件，主要功能是把聊天背景换成壁纸。自带多个壁纸源，一个下拉框就能换：
+
+![壁纸源](docs/images/sources.png)
+
+聊天话题旁边的按钮可以切换浅色 / 深色界面：
+
+![浅色 / 深色切换](docs/images/header-toggle.jpg)
+
+设置面板里能自行调整自动切换时间、预载图片张数、透光率等：
+
+![设置面板](docs/images/settings.jpg)
+
+《只看图》会隐藏整个界面只展示全图；《了解》给出大致简介和原图链接；《缩放》用来调整竖图比例。
+
+> PS：无 IT 知识的学生自己用 DSH 搓出来的，如有问题请谅解。
 
 > 插件市场简介（可整段复制）
 >
