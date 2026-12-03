@@ -29,11 +29,11 @@ const SOURCES = [
   { id: 'geo-natgeo', label: '国家地理', kind: 'natgeo' },
   { id: 'tag-p5r', label: 'pixiv · P5R', kind: 'pixiv', q: 'ペルソナ5' },
   { id: 'tag-re0', label: 'pixiv · Re:Zero', kind: 'pixiv', q: 'リゼロ' },
-  { id: 'tag-oregairu', label: 'pixiv · 春物', kind: 'pixiv', q: '春物' },
+  { id: 'tag-oregairu', label: 'pixiv · 春物', kind: 'pixiv', q: '春物', must: ['春物', '春ノ下', '雪之下', '雪ノ下', '雪乃', '由比ヶ浜', '比企谷', '俺ガイル', 'やはり俺の'] },
   { id: 'tag-ngnl', label: 'pixiv · No Game No Life', kind: 'pixiv', q: 'ノーゲーム・ノーライフ' },
-  { id: 'pixiv-rem', label: 'pixiv · 蕾姆', kind: 'pixiv', q: 'レム' },
-  { id: 'pixiv-ram', label: 'pixiv · 拉姆', kind: 'pixiv', q: 'ラム' },
-  { id: 'pixiv-emilia', label: 'pixiv · 爱蜜莉雅', kind: 'pixiv', q: 'エミリア' },
+  { id: 'pixiv-rem', label: 'pixiv · 蕾姆', kind: 'pixiv', q: 'レム', not: ['エミリア', 'ラム'] },
+  { id: 'pixiv-ram', label: 'pixiv · 拉姆', kind: 'pixiv', q: 'ラム', not: ['エミリア', 'レム'] },
+  { id: 'pixiv-emilia', label: 'pixiv · Emilia', kind: 'pixiv', q: 'エミリア', not: ['レム', 'ラム'] },
   { id: 'pixiv-rank-day', label: 'pixiv · 每日最佳', kind: 'pixiv-rank', rank: 'daily' },
   { id: 'pixiv-rank-week', label: 'pixiv · 每周最佳', kind: 'pixiv-rank', rank: 'weekly' },
   { id: 'pixiv-cwu', label: 'pixiv · 鸣潮', kind: 'pixiv', q: '鳴潮' },
@@ -807,6 +807,15 @@ async function getPixivItems(s) {
         if (it.xRestrict !== 0 || hasExpTag(it.tags)) continue
       }
       if (isPromoWork(it)) continue // 广告 / 促销 / 约稿招募不参与壁纸轮换
+      // 角色源互相串味（搜「エミリア」会带出レム/ラム 的多人图）：source.not 里的词出现在标题或标签就跳过
+      const blob = [(it.title || '')].concat((Array.isArray(it.tags) ? it.tags : []).map((t) => (typeof t === 'string' ? t : (t && (t.tag || t.translate_name)) || ''))).join(' ').toLowerCase()
+      if (s.not && s.not.length) {
+        if (s.not.some((w) => blob.indexOf(String(w).toLowerCase()) >= 0)) continue
+      }
+      // source.must 是「至少命中一个」的保险：搜索偶尔会带进完全无关的作品（比如春物里混进鹦鹉漫画）
+      if (s.must && s.must.length) {
+        if (!s.must.some((w) => blob.indexOf(String(w).toLowerCase()) >= 0)) continue
+      }
       all.push(it)
       if (it.width >= it.height * 1.05) land.push(it)
     }
