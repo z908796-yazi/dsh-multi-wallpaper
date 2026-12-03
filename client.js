@@ -460,6 +460,9 @@ window.__ModuleLoader__.load({
       }
       if (prevEl) snapTo(prevEl, true)
       snapTo(nextEl, false)
+      // 竖图是 contain（两侧/上下留出模糊边），盖不满整屏：这种时候旧图不能在后面一直垫着，
+      // 否则切过去以后两侧还一直显示上一张横图，等淡完才突然换成模糊边，看起来就像没切成功。
+      const contained = !!(w > 0 && h > 0 && w < h)
       nextEl.style.backgroundImage = 'url("' + url + '")'
       setLayerSize(nextEl, { url, w: w || bgNatW, h: h || bgNatH, zoom: readZoom(url) })
       nextEl.style.zIndex = '2'
@@ -474,12 +477,17 @@ window.__ModuleLoader__.load({
         for (let i = 0; i < bgLayers.length; i++) {
           if (bgLayers[i] && bgLayers[i].style) bgLayers[i].style.transitionDuration = fadeMs + 'ms'
         }
-        nextEl.classList.add('bw-on') // 新图在上面淡入，旧图先保持不透明，整屏是干净的交叉淡化
+        nextEl.classList.add('bw-on') // 新图在上面淡入
         if (prevEl) {
-          // 淡完再把旧图层撤掉；撤的时候它已经被新图完全盖住，所以看不出变化
-          setTimeout(() => {
-            if (token === bgToken) prevEl.classList.remove('bw-on')
-          }, fadeMs + 80)
+          if (contained) {
+            // 竖图：旧图和新图一起淡，fadeMs 内整屏就切换完，两侧不会残留旧横图
+            prevEl.classList.remove('bw-on')
+          } else {
+            // 横图铺满整屏：旧图先保持不透明垫底，淡完再撤，中间不会发黑
+            setTimeout(() => {
+              if (token === bgToken) prevEl.classList.remove('bw-on')
+            }, fadeMs + 80)
+          }
         }
       }
       if (typeof window.requestAnimationFrame === 'function') {
