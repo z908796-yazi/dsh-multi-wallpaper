@@ -1,4 +1,4 @@
-﻿// dsh-wallpapers — 客户端：全屏背景层 + 对话框附近「源切换 / 上一张 / 下一张 / 了解」按钮 + 信息卡
+// dsh-wallpapers — 客户端：全屏背景层 + 对话框附近「源切换 / 上一张 / 下一张 / 了解」按钮 + 信息卡
 window.__ModuleLoader__.load({
   id: 'dsh-wallpapers',
   factory(require) {
@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
       '@property --bw-s-1{syntax:"<color>";inherits:true;initial-value:rgba(255,255,255,0.64);}',
       '@property --bw-s-2{syntax:"<color>";inherits:true;initial-value:rgba(255,255,255,0.72);}',
       '@property --bw-s-side{syntax:"<color>";inherits:true;initial-value:rgba(255,255,255,0.64);}',
-      'html{--bw-ui-fade-ms:600ms;}',
+      'html{--bw-ui-fade-ms:180ms;}',
       'html.bw-ui-anim body{transition:--bw-veil var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-base var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-1 var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-2 var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-side var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1);}',
       '#bw-fish-restore{position:fixed;right:16px;bottom:16px;z-index:2147483647;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(10,12,18,0.42);color:#fff;font-size:12px;line-height:28px;cursor:pointer;opacity:0.18;transition:opacity .2s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}',
       '#bw-fish-restore:hover{opacity:1;}',
@@ -643,8 +643,9 @@ window.__ModuleLoader__.load({
     // ---------- 界面变淡：对话标题旁的小胶囊开关（conversation.header.leading） ----------
     const KEY_FADE = 'bing-wallpaper-ui-fade-value'
     const KEY_FADE_ON = 'bing-wallpaper-ui-fade-on'
-    // 开关切换时整屏亮度渐变的时长；和 CSS 里的 --bw-ui-fade-ms 保持一致
-    const UI_FADE_MS = 600
+    // 开关切换时整屏亮度渐变的时长：和开关拇指滑到另一边的 0.18s 对齐——
+    // 按住的那一下就开跑，拇指到位时整屏也刚好淡完，不会按完了还拖一段。
+    const UI_FADE_MS = 180
     let uiFadeAnimTimer = 0
     let fadeOn = true
     function clampFade(v) {
@@ -683,6 +684,12 @@ window.__ModuleLoader__.load({
     function FadeSwitch() {
       const [on, setOn] = React.useState(() => readFadeOn())
       React.useEffect(() => { applyFadeState(on, readFade()) }, [on])
+      // 按下就切：不等 click（click 要等松开），整屏渐变和拇指滑动同一刻开始
+      const toggle = () => {
+        const next = !on
+        setOn(next)
+        applyFadeState(next, readFade(), true)
+      }
       return h('button', {
         type: 'button',
         className: 'bw-toggle',
@@ -690,11 +697,10 @@ window.__ModuleLoader__.load({
         'aria-checked': String(on),
         'aria-label': '界面变淡',
         title: on ? '界面更淡（壁纸更清楚），点一下恢复常态' : '点一下让界面更淡、壁纸更清楚',
-        onClick: () => {
-          const next = !on
-          setOn(next)
-          // 点的那一下立即开始渐变；上面 useEffect 随后会用同一状态再应用一次（值没变，不会重置过渡）
-          applyFadeState(next, readFade(), true)
+        onPointerDown: (e) => { if (!e || e.button) return; toggle() },
+        onKeyDown: (e) => {
+          if (!e) return
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); toggle() }
         },
       }, h('span', { className: 'bw-toggle-thumb' }))
     }
@@ -716,7 +722,8 @@ window.__ModuleLoader__.load({
         box.setAttribute('aria-checked', String(fadeOn))
         box.title = fadeOn ? '界面更淡（壁纸更清楚），点一下恢复常态' : '点一下让界面更淡、壁纸更清楚'
       }
-      box.addEventListener('click', () => {
+      box.addEventListener('pointerdown', (e) => {
+        if (e && e.button) return
         fadeOn = !fadeOn
         applyFadeState(fadeOn, readFade(), true)
         paint()

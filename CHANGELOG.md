@@ -2,6 +2,12 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [1.1.13] - 2026-12-04
+
+### 调整
+
+- **「界面变淡」开关：按下即开始渐变，180ms 与按钮同步到位**。之前是 click（松开才触发），且整屏亮度渐变 600ms，而拇指滑到另一侧只要 180ms——看起来像按钮先到位、亮度还在后面拖。现在改为 pointerdown（按下的那一刻）触发，时长收到 180ms 和拇指滑动对齐：按下的一刻整屏开始变暗/变亮，拇指落到另一侧时整屏也刚好淡完；键盘回车/空格同样可用。
+
 ## [1.1.12] - 2026-12-04
 
 ### 调整
@@ -138,4 +144,5 @@
 [1.1.1]: https://github.com/z908796-yazi/dsh-wallpapers/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/z908796-yazi/dsh-wallpapers/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/z908796-yazi/dsh-wallpapers/releases/tag/v1.0.0
+
 
