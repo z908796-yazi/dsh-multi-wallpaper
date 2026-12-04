@@ -31,7 +31,9 @@ const SOURCES = [
   { id: 'safebooru-wide', label: 'Safebooru · 横版', kind: 'safebooru', tags: 'rating:safe width:>=1600 height:>=900 score:>=10' },
   { id: 'geo-cng', label: '中国国家地理', kind: 'dili360', columns: [6534, 20364, 20363] },
   { id: 'geo-natgeo', label: '国家地理', kind: 'natgeo' },
-  { id: 'tag-p5r', label: 'pixiv · P5R', kind: 'pixiv', q: 'ペルソナ5' },
+  // 联动/乱标图（AI 图常把几个作品的角色标签堆一起）会混进完全不是 P5 的角色：
+  // 挂了别的作品标签的直接当联动图跳过，宁缺毋滥。
+  { id: 'tag-p5r', label: 'pixiv · P5R', kind: 'pixiv', q: 'ペルソナ5', not: ['ベヨネッタ', 'Fate/GrandOrder', 'Fate', 'ブルーアーカイブ', '绝区零', 'NARUTO', '鳴潮', '結城友奈', 'ロザリオとバンパイア', 'ファイアーエムブレム', 'オリジナルキャラクター', 'うちの子'] },
   { id: 'tag-re0', label: 'pixiv · Re:Zero', kind: 'pixiv', q: 'リゼロ' },
   { id: 'tag-oregairu', label: 'pixiv · 春物', kind: 'pixiv', q: '春物', must: ['春物', '春ノ下', '雪之下', '雪ノ下', '雪乃', '由比ヶ浜', '比企谷', '俺ガイル', 'やはり俺の'] },
   { id: 'tag-ngnl', label: 'pixiv · No Game No Life', kind: 'pixiv', q: 'ノーゲーム・ノーライフ' },

@@ -105,6 +105,15 @@ DSH 桌面端重启，或界面里 `Ctrl+R`。
   - 标签：`https://www.pixiv.net/ajax/search/artworks/<关键词>?s_mode=s_tag_full&type=all&lang=zh`，分页抓，然后把方图地址 `custom-thumb` / `square1200` 换成 `img-master` 原图
   - 排行：`https://www.pixiv.net/ranking.php?mode=daily|weekly&content=illust&format=json`，过滤掉 `sexual` 内容，横图优先
 
+> ⚠️ **pixiv 源包含 AI 创作**：pixiv 上有大量 AI 生成的作品（接口里记为 `aiType = 2`），本插件默认**不过滤**。如果想去掉，改 `index.js`：
+>
+> ```js
+> // getPixivItems() 里，和 hasExpTag / isPromoWork 那些过滤条件放一起
+> if (it.aiType === 2) continue // 跳过 pixiv 标记为 AI 生成的作品
+> ```
+>
+> 排行榜走的是另一个接口，字段叫 `illust_ai_type`，在 `getPixivRanking()` 的 `safe` 过滤里加 `it.illust_ai_type !== 2 &&` 即可。改完**完全退出 DSH 再重开**生效。
+
 ### 服务端接口
 
 插件在宿主端注册了四个路由，图片和元数据都从本机走，绕开浏览器的跨域和 Referer 限制：
