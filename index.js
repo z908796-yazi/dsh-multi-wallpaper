@@ -42,7 +42,7 @@ const SOURCES = [
   { id: 'pixiv-rank-week', label: 'pixiv · 每周最佳', kind: 'pixiv-rank', rank: 'weekly' },
   { id: 'pixiv-cwu', label: 'pixiv · 鸣潮', kind: 'pixiv', q: '鳴潮' },
   { id: 'pixiv-starrail', label: 'pixiv · 崩铁', kind: 'pixiv', q: 'スターレイル' },
-  { id: 'pixiv-naruto', label: 'pixiv · 火影', kind: 'pixiv', q: 'NARUTO' },
+  { id: 'pixiv-naruto', label: 'pixiv · 火影', kind: 'pixiv', q: 'NARUTO', pages: 6 },
 ]
 const DEFAULT_SRC = 'bing-recent'
 
@@ -99,11 +99,32 @@ function blockHit(item) {
   }
   return false
 }
-// allowMarked=true（R18 源）时不过滤画师名里的 🔞 标记
+// R18 源默认屏蔽 R18G（猎奇 / 重口）内容：标签里带这些词的作品不参与轮换
+const R18G_TAGS = new Set([
+  'r-18g', 'guro', 'gore', 'ryona', 'vore', 'amputee', 'dismemberment', 'necrophilia', 'torture',
+  'グロ', 'リョナ', '猟奇', '死体', '解体', '欠損', '四肢欠損', '虐待', '残酷', '人体改造', 'グロテスク',
+])
+function hasR18GTag(tags) {
+  if (!Array.isArray(tags)) return false
+  for (const t of tags) {
+    const s = (typeof t === 'string' ? t : (t && t.tag) || '').toLowerCase()
+    if (R18G_TAGS.has(s)) return true
+  }
+  return false
+}
+function blobHasR18G(blob) {
+  const s = String(blob || '').toLowerCase()
+  for (const t of R18G_TAGS) if (s.indexOf(t) >= 0) return true
+  return false
+}
+// allowMarked=true（R18 源）时不过滤画师名里的 🔞 标记，但额外挡掉 R18G 标签
 function filterBlocked(items, allowMarked) {
   return (items || []).filter((it) => {
     if (blockHit(it)) return false
-    if (allowMarked) return true
+    const blob = ((it.title || '') + ' · ' + (it.intro || ''))
+    if (hasTransTag(blob)) return false // 性转 / 女体化 / rule63 类，缓存回放也挡
+    if (hasBLTag(blob)) return false // 男同 / BL 类，缓存回放也挡
+    if (allowMarked) return !blobHasR18G(blob.toLowerCase())
     const artist = ((it.copyright || '').split(' · ')[1] || '')
     return !artistMarked(artist)
   })
@@ -883,6 +904,48 @@ function isPromoWork(it) {
   return false
 }
 
+// 性转/性别转换类作品默认不要（女体化、性転換、rule63 等），中英日标签都收。
+const TRANS_TAGS = [
+  '性转', '性轉', '性転換', '性転', '性別反転', '女体化', '男体化', '女性化', '男性化',
+  'genderbend', 'gender_bend', 'genderbent', 'gender-swap', 'genderswap', 'gender_swap',
+  'rule63', 'rule_63', 'tsf',
+]
+function hasTransTag(text) {
+  const s = String(text || '').toLowerCase()
+  if (!s) return false
+  for (const w of TRANS_TAGS) if (s.indexOf(w) >= 0) return true
+  return false
+}
+function isTransWork(it) {
+  if (!it) return false
+  const tags = Array.isArray(it.tags) ? it.tags : []
+  const blob = [it.title || ''].concat(tags.map((t) => (typeof t === 'string' ? t : (t && (t.tag || t.translate_name)) || ''))).join(' ')
+  return hasTransTag(blob)
+}
+
+// 男同 / BL 类作品默认不要（百合 / yuri 不在此列）
+const BL_TAGS = [
+  'ボーイズラブ', 'boyslove', 'boys_love', 'boys love', "boy's love", "boy’s love",
+  '腐向け', '腐女子', 'やおい', '耽美', '男同', '男同士', '男×男', 'ホモ', 'ゲイ',
+  'yaoi', 'gay', 'bara', 'male/male', 'male_x_male', 'm/m',
+  // 常见的男性角色配对标签（不写只能靠作者自己打 BL 标签）
+  'pegoryu', 'ペゴリュウ', '竜主', 'サスナル', 'ナルサス', 'サスケ×ナルト', 'ナルト×サスケ', '明主', '主明',
+]
+const BL_STANDALONE = /(^|[^a-z])bl([^a-z]|$)/
+function hasBLTag(text) {
+  const s = String(text || '').toLowerCase()
+  if (!s) return false
+  if (BL_STANDALONE.test(s)) return true // 单独的 BL 标签；不会误伤 black/blood 这类词
+  for (const w of BL_TAGS) if (s.indexOf(w) >= 0) return true
+  return false
+}
+function isBLWork(it) {
+  if (!it) return false
+  const tags = Array.isArray(it.tags) ? it.tags : []
+  const blob = [it.title || ''].concat(tags.map((t) => (typeof t === 'string' ? t : (t && (t.tag || t.translate_name)) || ''))).join(' ')
+  return hasBLTag(blob)
+}
+
 async function getPixivItems(s) {
   const cfg = loadPixivConfig()
   const proxy = { host: cfg.proxyHost, port: cfg.proxyPort }
@@ -893,9 +956,12 @@ async function getPixivItems(s) {
     'Cookie': 'PHPSESSID=' + cfg.PHPSESSID + (cfg.cf_clearance ? '; cf_clearance=' + cfg.cf_clearance : ''),
   }
   const kw = encodeURIComponent(s.q)
+  // 每源可配页数（默认 3）：pixiv 每页 60 条，头部热门里 R18 占比很高，
+  // 多翻几页才能捞到足够的漫画安全图，所以火影这类源单独给 6 页。
+  const pages = Math.max(1, Math.min(10, Number(s.pages) || 3))
   const all = []
   const land = []
-  for (let page = 1; page <= 3; page++) {
+  for (let page = 1; page <= pages; page++) {
     const url = 'https://www.pixiv.net/ajax/search/artworks/' + kw + '?word=' + kw + '&p=' + page + '&s_mode=s_tag_full&type=all&lang=zh'
     const resp = await viaProxy(url, hdr, proxy)
     if (resp.status !== 200) { if (page === 1) throw new Error('pixiv http ' + resp.status + (resp.body ? ' ' + resp.body.toString('utf8').slice(0, 120) : '')); break }
@@ -906,11 +972,15 @@ async function getPixivItems(s) {
     for (const it of arr) {
       if (s.r18) {
         if (it.xRestrict < 1) continue // R18 源只要 R-18（xRestrict>=1）
+        if (it.xRestrict >= 2) continue // xRestrict=2 是 R-18G（猎奇/重口），直接不要
+        if (hasR18GTag(it.tags)) continue // 再按标签兜一层 R18G
       } else {
         if (it.xRestrict !== 0 || hasExpTag(it.tags)) continue
       }
       if (isPromoWork(it)) continue // 广告 / 促销 / 约稿招募不参与壁纸轮换
       if (!s.r18 && artistMarked(it.userName)) continue // 画师名带 🔞 标记的非 R18 作品直接跳过
+      if (isTransWork(it)) continue // 性转 / 女体化 / rule63 类作品不要
+      if (isBLWork(it)) continue // 男同 / BL 类作品不要（百合保留）
       // 角色源互相串味（搜「エミリア」会带出レム/ラム 的多人图）：source.not 里的词出现在标题或标签就跳过
       const blob = [(it.title || '')].concat((Array.isArray(it.tags) ? it.tags : []).map((t) => (typeof t === 'string' ? t : (t && (t.tag || t.translate_name)) || ''))).join(' ').toLowerCase()
       if (s.not && s.not.length) {
@@ -959,7 +1029,7 @@ async function getPixivRanking(s) {
   let json
   try { json = JSON.parse(resp.body.toString('utf8')) } catch (e) { throw new Error('pixiv rank 返回非 JSON') }
   const arr = (json.contents || []).filter(Boolean)
-  const safe = arr.filter((it) => !(it.illust_content_type && it.illust_content_type.sexual) && !isPromoWork(it) && !artistMarked(it.user_name))
+  const safe = arr.filter((it) => !(it.illust_content_type && it.illust_content_type.sexual) && !isPromoWork(it) && !artistMarked(it.user_name) && !isTransWork(it) && !isBLWork(it))
   const land = safe.filter((it) => it.width >= it.height * 1.05)
   const others = safe.filter((x) => !(x.width >= x.height * 1.05))
   const seed = daySeed()

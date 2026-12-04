@@ -765,6 +765,25 @@ window.__ModuleLoader__.load({
     function writeSrc(s) {
       try { localStorage.setItem('bing-wallpaper-src', s) } catch {}
     }
+    // 切源“秒跳”：每个源的候选列表在本地留一份快照（图片走 /bing-wallpaper/img，服务端有磁盘缓存），
+    // 切源时先立刻渲染快照、再到后台刷新；刷新失败也不清空，没网也能换来换去。
+    const META_CACHE_PREFIX = 'bing-wallpaper-meta:'
+    const META_CACHE_TTL = 7 * 24 * 3600 * 1000
+    const META_CACHE_MAX = 40
+    function readMetaCache(id) {
+      try {
+        const j = JSON.parse(localStorage.getItem(META_CACHE_PREFIX + id) || 'null')
+        if (!j || !Array.isArray(j.items) || !j.items.length) return null
+        if (Date.now() - (j.ts || 0) > META_CACHE_TTL) return null
+        return j.items.slice(0, META_CACHE_MAX)
+      } catch { return null }
+    }
+    function writeMetaCache(id, items) {
+      try {
+        if (!id || !Array.isArray(items) || !items.length) return
+        localStorage.setItem(META_CACHE_PREFIX + id, JSON.stringify({ ts: Date.now(), items: items.slice(0, META_CACHE_MAX) }))
+      } catch {}
+    }
     // 用户手动"删除"掉的源 id（客户端隐藏，持久化到 localStorage；可一键恢复）
     function readHidden() {
       try { const v = JSON.parse(localStorage.getItem('bing-wallpaper-hidden') || '[]'); return Array.isArray(v) ? v : [] } catch { return [] }
@@ -1047,6 +1066,7 @@ window.__ModuleLoader__.load({
       const [src, setSrc] = React.useState(readSrc)
       const [idx, setIdx] = React.useState(readIdx)
       const [open, setOpen] = React.useState(false)
+      const [switching, setSwitching] = React.useState(false)
       const [hidden, setHidden] = React.useState(readHidden)
       const [zoom, setZoom] = React.useState(false)
       const [viewer, setViewer] = React.useState(null)
@@ -1088,6 +1108,16 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         let alive = true
+        const cached = readMetaCache(src)
+        // 有快照就先秒切过去，网络请求只在后台补新鲜数据
+        if (cached) {
+          setItems(cached)
+          setIdx(0)
+          writeIdx(0)
+          setSwitching(false)
+        } else {
+          setSwitching(true)
+        }
         fetch('/bing-wallpaper/meta?src=' + encodeURIComponent(src))
           .then((r) => r.json())
           .then((d) => {
@@ -1095,8 +1125,10 @@ window.__ModuleLoader__.load({
             setItems(d.items || [])
             setIdx(0)
             writeIdx(0)
+            writeMetaCache(src, d.items || [])
+            setSwitching(false)
           })
-          .catch(() => {})
+          .catch(() => { if (alive) setSwitching(false) })
         return () => { alive = false }
       }, [src])
 
@@ -1168,6 +1200,7 @@ window.__ModuleLoader__.load({
         const next = list.filter((it) => !pred(it))
         if (next.length === list.length) return
         setItems(next)
+        writeMetaCache(src, next) // 顺手更新快照，切走再切回来不会又冒出删掉的图
         const ni = Math.min(idx, Math.max(0, next.length - 1))
         setIdx(ni)
         writeIdx(ni)
@@ -1225,6 +1258,24 @@ window.__ModuleLoader__.load({
       const srcList = allSrc.filter((s) => !hidden.includes(s.id))
       const goneList = allSrc.filter((s) => hidden.includes(s.id))
 
+      // 空闲时预取前后各一个源（外加再后一个），下次切过去直接命中本地快照，做到“秒跳”
+      React.useEffect(() => {
+        if (!srcList.length) return undefined
+        const at = srcList.findIndex((s) => s.id === src)
+        if (at < 0) return undefined
+        const targets = [srcList[at + 1], srcList[at - 1], srcList[at + 2]].filter(Boolean)
+        const timer = setTimeout(() => {
+          for (const s of targets) {
+            if (readMetaCache(s.id)) continue
+            fetch('/bing-wallpaper/meta?src=' + encodeURIComponent(s.id))
+              .then((r) => r.json())
+              .then((d) => { if (d && d.ok) writeMetaCache(s.id, d.items || []) })
+              .catch(() => {})
+          }
+        }, 1500)
+        return () => clearTimeout(timer)
+      }, [src, srcList.length])
+
       // 若当前选中的源被删掉了（或隐藏列表来自上次会话），自动落到第一个可用源
       React.useEffect(() => {
         if (!srcList.length) return
@@ -1277,6 +1328,7 @@ window.__ModuleLoader__.load({
           goneList.length ? h('optgroup', { label: '已删除（选中可恢复）' },
             goneList.map((s) => h('option', { key: s.id, value: s.id, style: { color: '#8a8f99', background: '#181a20' } }, s.label))
           ) : null),
+        switching ? h('span', { style: { ...base, cursor: 'default', padding: '4px 8px', color: '#ffd479', borderColor: 'rgba(255,212,121,0.5)' }, title: '正在从图源取图，取到会立刻替换' }, '取图中…') : null,
         h('button', { type: 'button', style: arrowStyle, onClick: () => go(-1), title: '上一张' }, '‹'),
         h('button', { type: 'button', style: arrowStyle, onClick: () => go(1), title: '下一张' }, '›'),
         h('button', {
