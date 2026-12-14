@@ -2,6 +2,12 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [1.1.24] - 2026-12-15
+
+### 修复
+
+- Windows 桌面端主面板左上角圆角处不再透出一条亮缝：圆角外面会再垫一层与标题栏同色的底色，补成和标题栏一样深（纯前端改动，`Ctrl+R` 刷新即可）。
+
 ## [1.1.23] - 2026-12-04
 
 ### 修复
@@ -219,5 +225,4 @@
 [1.1.1]: https://github.com/z908796-yazi/dsh-multi-wallpaper/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/z908796-yazi/dsh-multi-wallpaper/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/z908796-yazi/dsh-multi-wallpaper/releases/tag/v1.0.0
-
 

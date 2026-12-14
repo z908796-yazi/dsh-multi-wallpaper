@@ -48,6 +48,12 @@ window.__ModuleLoader__.load({
       // 壁纸常驻可见：外壳底色透明，DSH 各层表面改成半透明。
       // 以前靠 #root{opacity} 让壁纸透出来，关掉开关（opacity:1）时整窗被实色盖住 → 全黑。
       'html,body{background:transparent!important;}',
+      // Windows 桌面端的标题栏（DSH 0.3 起）：主面板 centerCol 的左上角是 16px 圆角，
+      // 圆角外面露出来的是 frame 自己的底色（--dsw-specific-sidebar-fill）。主题里 frame 只有一层底色，
+      // 标题栏（frame + ::before）和侧栏（frame + sidebarCol）各有两层；壁纸透出后，圆角处就会
+      // 比周围亮一截，看着像一条漏光的缝。这里在标题栏以下给 frame 再垫一层同色，补成和标题栏一样深。
+      // 各列本身有底色盖在 frame 上，所以只有这个圆角会用到这层；标题栏高度以上的部分留空，不叠加。
+      'html[data-windows-titlebar] div:has(> [data-shell-bottom]){background-image:linear-gradient(to bottom,transparent 0,transparent var(--dsh-windows-titlebar-height,0px),var(--bw-s-side,rgba(8,11,17,0.5)) var(--dsh-windows-titlebar-height,0px));}',
     ]
 
     // ---------- 透光率参数（面板里点「透光」出滑条；也可以直接改这几个数） ----------
