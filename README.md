@@ -311,33 +311,41 @@ node scripts/smoke-test.mjs
 
 ## 发布到 GitHub 与插件市场
 
-插件市场的来源是 npm 包，所以「上架」= 推 GitHub + 发 npm。三件事要先改：
+插件市场（dsh-market / 官方「发现」索引）没有「上传安装包」的入口，它的目录来自社区仓库
+[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)：**上架 = 给那个仓库提一个 PR**，
+在 `data/plugins/<owner>__<repo>.yml` 加一条（不要手改它生成的 README）。本插件已经收录：
 
-1. **包名**。现在是 `dsh-multi-wallpaper`（原来叫 `dsh-wallpapers`，和市场里 L-eleven-1 的同名插件撞名，2026-12 改名）。改名字记得同步改 `package.json` 的 `name`、`cordis.patch.yml` 里的 `name` 和 `client.js` 里的 `id`——这几处必须一致。
-2. **`private: true`** 必须删掉，否则 `npm publish` 直接报错。
-3. **版本号**。每次重新发布都要比上一次大。
+- 条目文件：`data/plugins/z908796-yazi__dsh-multi-wallpaper.yml`（PR #20909，2026-12-07 合并）
+- 市场分类：`theme`（主题与外观）
+- 目录页：https://awesome-dsh-plugin.com/p/z908796-yazi/dsh-multi-wallpaper/
 
-```bash
-cd dsh-multi-wallpaper
+收录条件（当前都已满足）：`package.json` 里有 `dsh.bundle`、GitHub 仓库加上 `dsh-plugin` topic、
+仓库创建满 1 天、有真实可用的代码、保持维护。收录后不必每次发版都提 PR。
 
-# 1. 推 GitHub
-git init
-git add .
-git commit -m "feat: dsh-multi-wallpaper 首发"
-git remote add origin https://github.com/z908796-yazi/dsh-multi-wallpaper.git
-git push -u origin main
+### 后续版本怎么让市场拿到
 
-# 2. 发 npm（首次需 npm login）
-npm publish --access public
-```
+市场里的安装命令是 `dsh plugin --profile web add github:z908796-yazi/dsh-multi-wallpaper`，
+直接从 GitHub 源码装。**改完代码把版本号往上抬一位、推到 `main` 即可**：
 
-发完之后在 DSH 的插件市场按包名搜索安装。市场卡片通常显示 `package.json` 的 `name` / `description` 和仓库里的 `icon.svg`，所以：
+- 新用户装到的就是 `main` 上最新代码；
+- 已安装用户到 **插件市场 → 已安装** 检查更新（GitHub 来源按提交对比 HEAD）。
 
-- `description` 写人话（已填好）
-- `keywords` 里的 `dsh-plugin`、`deepseek-harness` 留着，方便检索
-- README 第一段就是市场简介；截图建议放 2–3 张：整体效果、设置面板、只看图模式
+### 可选：发 npm
 
-后续更新：改完代码把 `version` 往上抬一位，重新 `npm publish` 即可。
+发不发 npm 不影响收录；发了之后市场才显示下载量，安装也会更快（不用拉仓库）。
+发 npm 前确认 `package.json` 的 `repository` 指回本仓库，市场会自动把两者关联，不需要改目录条目。
+注意新版本发布后 pnpm 有约 24 小时的发布等待期（安装时写明版本号可立即试）。
+
+### 可选：改条目 / 图标 / 截图
+
+- **改条目**（描述、分类、tarball 等）：给 awesome-dsh-plugin 提 PR，只改自己那个 yml；描述要准确、不带营销词。
+- **截图**：在仓库根放 `screenshots.json`，列出 1–8 张图片路径（本仓库已放好）。
+  这个不用提 PR，下次目录夜间构建就会自动读取；不写则市场会从 README 抽图。
+- **卡片图标**：条目里的 `icon:` 必须是 GitHub 图床上的位图（png/jpg/webp），
+  仓库根现在只有 `icon.svg`，所以市场卡片目前用的是 GitHub 头像；要换图标得先生成一张 PNG，
+  传到仓库里，再给 awesome-dsh-plugin 提 PR 加 `icon:` 字段。
+
+改包名的话记得同步 `package.json` 的 `name`、`cordis.patch.yml` 里的 `name` 和 `client.js` 里的 `id`。
 
 ---
 
@@ -369,5 +377,4 @@ pixiv 的图需要 cookie 和代理，见上文「pixiv 登录态」；Bing、�
 ## License
 
 MIT
-
 
