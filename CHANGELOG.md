@@ -2,6 +2,19 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [1.1.26] - 2026-12-19
+
+### 新增
+
+- 恢复「只看图」模式下用键盘 `←` / `→` 切换上一张 / 下一张（与 1.1.25 相同的换图逻辑和交叉渐变动画）。
+- 「只看图」底部中央加一行带多层阴影的批注「按 ← / → 方向键切换图片」：只用一个纯 CSS 伪元素，不新增 DOM 节点、不新增 JS 钩子，不挡点击，进入只看图时淡入。
+
+## [1.1.25] - 2026-12-19
+
+### 新增
+
+- 「只看图」模式下可以用键盘的 `←` / `→` 切上一张 / 下一张，换图走和界面 `‹` `›` 按钮同一条逻辑，同样带交叉渐变动画（时长跟随「渐变时长」设置）；`Esc` 和右下角按钮恢复界面不变。
+
 ## [1.1.24] - 2026-12-15
 
 ### 修复
@@ -225,4 +238,3 @@
 [1.1.1]: https://github.com/z908796-yazi/dsh-multi-wallpaper/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/z908796-yazi/dsh-multi-wallpaper/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/z908796-yazi/dsh-multi-wallpaper/releases/tag/v1.0.0
-

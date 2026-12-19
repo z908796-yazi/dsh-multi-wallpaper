@@ -30,6 +30,9 @@ window.__ModuleLoader__.load({
       'html.bw-ui-anim body{transition:--bw-veil var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-base var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-1 var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-2 var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1),--bw-s-side var(--bw-ui-fade-ms) cubic-bezier(0.4,0,0.2,1);}',
       '#bw-fish-restore{position:fixed;right:16px;bottom:16px;z-index:2147483647;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(10,12,18,0.42);color:#fff;font-size:12px;line-height:28px;cursor:pointer;opacity:0.18;transition:opacity .2s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}',
       '#bw-fish-restore:hover{opacity:1;}',
+      // 只看图底部中间的批注：纯 CSS 伪元素，只加带阴影的文字；不建 DOM、不改 JS、不挡点击，进只看图时淡入
+      'html.bw-fish body::after{content:"按 ← / → 方向键切换图片";display:block;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;white-space:nowrap;color:rgba(255,255,255,0.88);font-size:13px;font-weight:500;line-height:20px;letter-spacing:0.06em;text-shadow:0 1px 2px rgba(0,0,0,0.95),0 0 10px rgba(0,0,0,0.85),0 2px 16px rgba(0,0,0,0.7);animation:bw-fish-note-in .8s ease both;}',
+      '@keyframes bw-fish-note-in{from{opacity:0;transform:translate(-50%,6px);}to{opacity:0.82;transform:translate(-50%,0);}}',
       'html.bw-fish,html.bw-fish body{background:#05070c!important;}',
       // 只看图：主界面（#root）用透明度渐变进出，不再 display:none 硬切；其余浮层直接隐藏
       '#root{transition:opacity var(--bw-fade-ms,350ms) cubic-bezier(0.4,0,0.2,1);}',
@@ -600,6 +603,8 @@ window.__ModuleLoader__.load({
 
     // ---------- 只看图模式：隐藏 DSH 界面，只留壁纸 ----------
     let fishBtn = null
+    // 控制条挂载时登记：只看图模式下按键盘 ← / → 就调它（和点 ‹ › 走同一个 go()）
+    let fishStep = null
     function ensureFishBtn() {
       if (fishBtn || !document.body) return
       document.querySelectorAll('#bw-fish-restore').forEach((el) => el.remove())
@@ -645,6 +650,20 @@ window.__ModuleLoader__.load({
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && document.documentElement.classList.contains('bw-fish')) exitFish()
     })
+    // 只看图模式下用键盘方向键 ← / → 翻上一张 / 下一张：
+    // 走的是和点 ‹ › 完全相同的 go() → applyBackground() → swapTo()，所以淡入/交叉渐变和外面一模一样。
+    // 用捕获阶段：这时焦点多半还留在被隐藏的输入框里，别让方向键去挪那个光标，也别让页面滚动。
+    window.addEventListener('keydown', (e) => {
+      if (!e || !document.documentElement.classList.contains('bw-fish')) return
+      const k = e.key
+      const isLeft = k === 'ArrowLeft' || k === 'Left'
+      const isRight = k === 'ArrowRight' || k === 'Right'
+      if (!isLeft && !isRight) return
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+      if (typeof e.preventDefault === 'function') e.preventDefault()
+      if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation()
+      if (typeof fishStep === 'function') fishStep(isLeft ? -1 : 1)
+    }, true)
 
     // ---------- 界面变淡：对话标题旁的小胶囊开关（conversation.header.leading） ----------
     const KEY_FADE = 'bing-wallpaper-ui-fade-value'
@@ -1200,6 +1219,12 @@ window.__ModuleLoader__.load({
       }
       const goRef = React.useRef(null)
       goRef.current = go
+      // 只看图模式下键盘 ← / → 的落点：始终调用最新一次渲染里的 go()，和点 ‹ › 共用同一套换图与动画
+      React.useEffect(() => {
+        const step = (delta) => { if (goRef.current) goRef.current(delta) }
+        fishStep = step
+        return () => { if (fishStep === step) fishStep = null }
+      }, [])
 
       // 从候选列表里删掉匹配项，并尽量停在当前位置（删的是当前这张就自然落到下一张）
       const dropFromList = (pred) => {

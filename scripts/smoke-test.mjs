@@ -161,6 +161,11 @@ ok(animMax.fadeMs === 3000, '渐变时长上限 3000ms（实际 ' + animMax.fade
 globalThis.window.bwAnim({ reset: 1 })
 ok(cssAll.includes('#root{transition:opacity') && cssAll.includes('html.bw-fish #root{opacity:0!important') && cssAll.includes('html.bw-fish #bing-wallpaper-scrim{opacity:0!important;}'), '只看图进出走透明度渐变（不再直接 display:none 硬切）')
 ok(!cssAll.includes('html.bw-fish body > *:not(#bing-wallpaper-bg):not(#bing-wallpaper-scrim):not(#bw-fish-restore){display:none'), '只看图不再整屏硬藏')
+const clientSrc = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+ok(clientSrc.includes("k === 'ArrowLeft'") && clientSrc.includes("k === 'ArrowRight'") && clientSrc.includes('fishStep(isLeft ? -1 : 1)'), '只看图模式监听键盘 ← / → 并调用换图')
+ok(clientSrc.includes('fishStep = step') && clientSrc.includes('if (fishStep === step) fishStep = null'), '方向键在控制条挂载时接上 go()，卸载时清掉')
+ok(cssAll.includes('html.bw-fish body::after{content:"按 ← / → 方向键切换图片"') && cssAll.includes('text-shadow:0 1px 2px rgba(0,0,0,0.95)') && cssAll.includes('@keyframes bw-fish-note-in') && cssAll.includes('pointer-events:none;white-space:nowrap'), '只看图底部用纯 CSS 伪元素加带多层阴影、淡入的批注文字')
+ok(!clientSrc.includes('bw-fish-hint'), '批注不建 DOM、不挂 JS，不干扰方向键换图')
 
 const auto = globalThis.window.bwAuto({ minutes: 5 })
 ok(auto && auto.minutes === 5, 'bwAuto() 能设定时切换间隔')
@@ -172,4 +177,3 @@ ok(autoReset.minutes === 0, '自动切换 reset 回关闭')
 // ---------------------------------------------------------------- 汇总
 console.log(fails === 0 ? '\n全部通过' : '\n失败 ' + fails + ' 项')
 process.exit(fails === 0 ? 0 : 1)
-
