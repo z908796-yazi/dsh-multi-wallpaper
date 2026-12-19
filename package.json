@@ -1,7 +1,7 @@
 {
   "name": "dsh-multi-wallpaper",
-  "version": "1.1.26",
-  "description": "给 DeepSeek Harness 换壁纸：Bing 每日图、pixiv、Safebooru、国家地理多源切换，界面半透明可调，切图带渐变、可预缓存 · Coding for DSH Flash",
+  "version": "1.1.27",
+  "description": "多元壁纸：给 DeepSeek Harness 换壁纸，Bing 每日图、pixiv、Safebooru、国家地理多源切换，界面半透明可调，切图带渐变、可预缓存 · Coding for DSH Flash",
   "keywords": [
     "dsh",
     "dsh-plugin",
